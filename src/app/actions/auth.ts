@@ -2,14 +2,22 @@
 
 import { redirect } from 'next/navigation'
 import { createSupabaseServerClient } from '@/lib/supabase/server'
+import { isSupabaseConfigured } from '@/lib/supabase/env'
 import { loginSchema, registerSchema } from '@/lib/schemas'
 import { forgotPasswordSchema, resetPasswordSchema } from '@/app/auth/schemas'
 import { safeNextPath } from '@/app/auth/redirect'
 import { getSiteOrigin } from '@/app/auth/site-url'
+import { getRecentRecoverySession } from '@/app/auth/recovery'
 
 export type AuthActionResult = { error: string } | { message: string } | undefined
 
 const RESET_PASSWORD_PATH = '/restablecer-contrasena'
+
+/** Sin Supabase configurado, o sin URL pública para los correos (producción). */
+const SERVICE_UNAVAILABLE = 'El servicio no está disponible ahora mismo. Inténtalo de nuevo más tarde.'
+
+const RECOVERY_LINK_INVALID =
+  'Tu enlace para cambiar la contraseña ha caducado o no es válido. Pide uno nuevo desde "¿Has olvidado tu contraseña?".'
 
 function field(formData: FormData, name: string): string {
   const value = formData.get(name)
@@ -20,8 +28,10 @@ function firstIssue(issues: { message: string }[]): string {
   return issues[0]?.message ?? 'Datos inválidos'
 }
 
-async function callbackUrl(next: string): Promise<string> {
+/** URL de /auth/callback para los correos, o null si no hay origen fiable (ver getSiteOrigin). */
+async function callbackUrl(next: string): Promise<string | null> {
   const origin = await getSiteOrigin()
+  if (!origin) return null
   return `${origin}/auth/callback?next=${encodeURIComponent(next)}`
 }
 
@@ -33,6 +43,7 @@ export async function loginAction(formData: FormData): Promise<AuthActionResult>
   if (!result.success) {
     return { error: firstIssue(result.error.issues) }
   }
+  if (!isSupabaseConfigured()) return { error: SERVICE_UNAVAILABLE }
 
   const supabase = await createSupabaseServerClient()
   const { error } = await supabase.auth.signInWithPassword({
@@ -62,14 +73,17 @@ export async function registerAction(formData: FormData): Promise<AuthActionResu
     return { error: firstIssue(result.error.issues) }
   }
 
+  if (!isSupabaseConfigured()) return { error: SERVICE_UNAVAILABLE }
+
   const next = safeNextPath(field(formData, 'next'))
+  const emailRedirectTo = await callbackUrl(next)
+  if (!emailRedirectTo) return { error: SERVICE_UNAVAILABLE }
+
   const supabase = await createSupabaseServerClient()
   const { data, error } = await supabase.auth.signUp({
     email: result.data.email,
     password: result.data.password,
-    options: {
-      emailRedirectTo: await callbackUrl(next),
-    },
+    options: { emailRedirectTo },
   })
 
   if (error) {
@@ -103,10 +117,13 @@ export async function forgotPasswordAction(formData: FormData): Promise<AuthActi
     return { error: firstIssue(result.error.issues) }
   }
 
+  if (!isSupabaseConfigured()) return { error: SERVICE_UNAVAILABLE }
+
+  const redirectTo = await callbackUrl(RESET_PASSWORD_PATH)
+  if (!redirectTo) return { error: SERVICE_UNAVAILABLE }
+
   const supabase = await createSupabaseServerClient()
-  const { error } = await supabase.auth.resetPasswordForEmail(result.data.email, {
-    redirectTo: await callbackUrl(RESET_PASSWORD_PATH),
-  })
+  const { error } = await supabase.auth.resetPasswordForEmail(result.data.email, { redirectTo })
 
   if (error?.status === 429) {
     return { error: 'Has pedido demasiados enlaces. Espera unos minutos y vuelve a probar.' }
@@ -127,12 +144,15 @@ export async function resetPasswordAction(formData: FormData): Promise<AuthActio
     return { error: firstIssue(result.error.issues) }
   }
 
+  if (!isSupabaseConfigured()) return { error: SERVICE_UNAVAILABLE }
+
+  // Solo con una sesión abierta por el enlace de recuperación hace menos de
+  // 15 minutos (amr 'recovery' en el JWT). Una sesión normal no basta: si no,
+  // cualquiera con el navegador de otro abierto podría cambiarle la contraseña.
   const supabase = await createSupabaseServerClient()
-  const {
-    data: { user },
-  } = await supabase.auth.getUser()
-  if (!user) {
-    return { error: 'Tu enlace ha caducado. Pide uno nuevo desde "¿Has olvidado tu contraseña?".' }
+  const recovery = await getRecentRecoverySession(supabase)
+  if (!recovery.ok) {
+    return { error: recovery.reason === 'unavailable' ? SERVICE_UNAVAILABLE : RECOVERY_LINK_INVALID }
   }
 
   const { error } = await supabase.auth.updateUser({ password: result.data.password })
@@ -150,7 +170,9 @@ export async function resetPasswordAction(formData: FormData): Promise<AuthActio
 }
 
 export async function logoutAction() {
-  const supabase = await createSupabaseServerClient()
-  await supabase.auth.signOut()
+  if (isSupabaseConfigured()) {
+    const supabase = await createSupabaseServerClient()
+    await supabase.auth.signOut()
+  }
   redirect('/login')
 }
