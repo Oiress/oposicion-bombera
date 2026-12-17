@@ -8,9 +8,12 @@
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --font-sans: var(--font-sans);
-  --font-mono: var(--font-geist-mono);
-  --font-heading: var(--font-sans);
+  /* Fuentes cargadas con next/font en app/layout.tsx: Inter (interfaz y
+     títulos) y Lora (texto de lectura de los temas, clase font-serif). */
+  --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  --font-serif: var(--font-lora), ui-serif, Georgia, Cambria, 'Times New Roman', serif;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  --font-heading: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
   --color-sidebar-ring: var(--sidebar-ring);
   --color-sidebar-border: var(--sidebar-border);
   --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
@@ -82,6 +85,11 @@
   --sidebar-accent-foreground: oklch(0.205 0 0);
   --sidebar-border: oklch(0.922 0 0);
   --sidebar-ring: oklch(0.708 0 0);
+  /* Subrayados del visor (semitransparentes: los solapes se mezclan) */
+  --highlight-yellow: rgba(253, 224, 71, 0.4);
+  --highlight-green: rgba(134, 239, 172, 0.4);
+  --highlight-pink: rgba(249, 168, 212, 0.4);
+  --highlight-blue: rgba(147, 197, 253, 0.4);
 }
 
 .dark {
@@ -116,6 +124,10 @@
   --sidebar-accent-foreground: oklch(0.985 0 0);
   --sidebar-border: oklch(1 0 0 / 10%);
   --sidebar-ring: oklch(0.556 0 0);
+  --highlight-yellow: rgba(250, 204, 21, 0.3);
+  --highlight-green: rgba(74, 222, 128, 0.3);
+  --highlight-pink: rgba(244, 114, 182, 0.32);
+  --highlight-blue: rgba(96, 165, 250, 0.35);
 }
 
 @layer base {
@@ -137,5 +149,35 @@
   }
   .bg-accent-fire {
     background-color: hsl(15, 85%, 50%);
+  }
+}
+
+/* ── Visor de temas ───────────────────────────────────────────────────────── */
+@layer components {
+  /* Subrayados: el texto conserva su color (el <mark> del navegador lo pone negro) */
+  .highlight-mark {
+    color: inherit;
+    border-radius: 2px;
+    cursor: pointer;
+    -webkit-box-decoration-break: clone;
+    box-decoration-break: clone;
+  }
+  .highlight-mark[role='button']:focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 1px;
+  }
+
+  /* Imágenes y diagramas SVG del temario: nunca más anchos que la columna */
+  .tema-content svg,
+  .tema-content img {
+    max-width: 100%;
+    height: auto;
+  }
+  /* Textos y líneas grises de los diagramas, legibles en modo oscuro */
+  .dark .tema-content svg [fill='#555'] {
+    fill: #a3a3a3;
+  }
+  .dark .tema-content svg [stroke='#555'] {
+    stroke: #a3a3a3;
   }
 }
