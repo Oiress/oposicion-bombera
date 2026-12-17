@@ -25,6 +25,8 @@ import { RAIZ } from './entorno.mjs'
  *   privilegios: { tabla: string, rol: string, p: string }[],
  *   bucket: string[] | null,
  *   objetos_temas_privados: number | null,
+ *   objetos_tests: number | null,
+ *   objetos_material_personal: number | null,
  *   usuarios: string[] | null,
  * }} Estado
  */
@@ -64,6 +66,11 @@ export const TABLAS = [
   'public.summaries',
   'public.drawings',
   'public.progress',
+  'public.test_intentos',
+  'public.insertos',
+  'public.ediciones_truco',
+  'public.repaso_apartados',
+  'public.plan_estudio',
   'public.stripe_events',
   'auth.users',
   'storage.buckets',
@@ -129,6 +136,30 @@ export const DETECCION = {
       and ${hayPolitica('public', 'annotations', 'annotations_select_propias')}
       and ${hayRestriccion('annotations_color_valores')}`,
   },
+  '0009': {
+    descripcion: 'temas.tests_storage_path, test_intentos y su política',
+    sql: `${hayColumna('public', 'temas', 'tests_storage_path')}
+      and ${hayColumna('public', 'temas', 'num_preguntas')}
+      and ${hayTabla('public.test_intentos')}
+      and ${hayPolitica('public', 'test_intentos', 'test_intentos_insert_propias')}
+      and exists (select 1 from pg_policies where schemaname = 'storage' and tablename = 'objects'
+                   and policyname = 'temas_privados_lectura' and qual like '%tests_storage_path%')`,
+  },
+  '0010': {
+    descripcion: 'insertos, ediciones_truco, repaso_apartados, plan_estudio y bucket material-personal',
+    sql: `${hayTabla('public.insertos')} and ${hayTabla('public.ediciones_truco')} and ${hayTabla('public.repaso_apartados')}
+      and ${hayTabla('public.plan_estudio')}
+      and ${hayPolitica('public', 'plan_estudio', 'plan_estudio_insert_propias')}
+      and ${hayPolitica('public', 'insertos', 'insertos_insert_propias')}
+      and ${hayPolitica('public', 'ediciones_truco', 'ediciones_truco_insert_propias')}
+      and ${hayPolitica('public', 'repaso_apartados', 'repaso_apartados_insert_propias')}
+      and ${hayPolitica('storage', 'objects', 'material_personal_lectura')}
+      and ${hayPolitica('storage', 'objects', 'material_personal_restringe_lectura')}
+      and case when to_regclass('storage.buckets') is null then false
+               else (xpath('//c/text()', query_to_xml(
+                      'select count(*) as c from storage.buckets where id = ''material-personal'' and not public',
+                      false, false, '')))[1]::text::int > 0 end`,
+  },
 }
 
 /** Migraciones locales: [{ version, nombre, fichero }], en orden. */
@@ -188,6 +219,10 @@ export function consultaDeEstado() {
         'select id || '' · '' || case when public then ''PÚBLICO'' else ''privado'' end || '' · '' || coalesce(file_size_limit::text, ''sin límite'') || '' bytes'' as e from storage.buckets', false, false, ''))::text[]) as x) end,
     'objetos_temas_privados', case when to_regclass('storage.objects') is null then null
       else (xpath('//c/text()', query_to_xml('select count(*) as c from storage.objects where bucket_id = ''temas-privados''', false, false, '')))[1]::text::bigint end,
+    'objetos_tests', case when to_regclass('storage.objects') is null then null
+      else (xpath('//c/text()', query_to_xml('select count(*) as c from storage.objects where bucket_id = ''temas-privados'' and name like ''%/tests/%''', false, false, '')))[1]::text::bigint end,
+    'objetos_material_personal', case when to_regclass('storage.objects') is null then null
+      else (xpath('//c/text()', query_to_xml('select count(*) as c from storage.objects where bucket_id = ''material-personal''', false, false, '')))[1]::text::bigint end,
     'usuarios', case when to_regclass('auth.users') is null then null
       when to_regclass('public.profiles') is null then ${lista(usuariosSinPerfil)}
       else ${lista(usuariosConPerfil)} end

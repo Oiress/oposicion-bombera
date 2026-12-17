@@ -4,6 +4,10 @@
 //   node --env-file=.env.local scripts/aplicar-migraciones.mts --aplicar   (aplica)
 //   … --aplicar --sin-copia   (aplica aunque no haya copia de seguridad de hoy)
 //
+// Conoce 0001 a 0010 (ver DETECCION en scripts/lib/estado-bd.mjs). Si
+// aplica la 0009 o la 0010, después hay que volver a subir los temas con
+// subir-temas (0009: tests aparte; 0010: clave de cada <Truco>).
+//
 // Decide qué falta mirando los OBJETOS reales (tablas, columnas, políticas,
 // restricciones), no solo el registro de la CLI: en producción 0001 y 0002 (y
 // la 0003 de Stripe) se aplicaron a mano desde el editor SQL, sin registro.
@@ -18,7 +22,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { ejecutarCli, mensajeDeError } from './lib/cli-supabase.mjs'
-import { CARPETA_PRIVADA, exigirEntorno, exigirUrlBaseDeDatos, fallar, leerArgumentos } from './lib/entorno.mjs'
+import { carpetaPrivada, exigirEntorno, exigirUrlBaseDeDatos, fallar, leerArgumentos } from './lib/entorno.mjs'
 import { leerEstado, resumenMigraciones } from './lib/estado-bd.mjs'
 
 const args = leerArgumentos(['aplicar', 'sin-copia'])
@@ -28,7 +32,7 @@ exigirUrlBaseDeDatos(SUPABASE_DB_URL)
 // Copia de hoy: una carpeta copias/<AAAA-MM-DD_HHMM>/ de copia-supabase con
 // manifiesto completo, o un volcado copias/supabase_<AAAA-MM-DD>…_esquema.sql.
 function copiaDeHoy(): string | null {
-  const dir = path.join(CARPETA_PRIVADA, 'copias')
+  const dir = path.join(carpetaPrivada(), 'copias')
   if (!fs.existsSync(dir)) return null
   const hoy = new Date()
   const p = (n: number) => String(n).padStart(2, '0')
@@ -111,7 +115,7 @@ async function main() {
   const copia = copiaDeHoy()
   if (!copia && !args['sin-copia']) {
     fallar(
-      '\nNo hay copia de seguridad de hoy en ' + path.join(CARPETA_PRIVADA, 'copias') +
+      '\nNo hay copia de seguridad de hoy en ' + path.join(carpetaPrivada(), 'copias') +
         '.\nHaz una con: node --env-file=.env.local scripts/copia-supabase.mts' +
         '\n(o repite con --sin-copia si ya tienes otra copia, por ejemplo la del panel de Supabase).',
     )
@@ -140,6 +144,15 @@ async function main() {
   const mal = despues.filter((m) => !m.aplicada || !m.registrada)
   if (mal.length) fallar(`Quedan sin aplicar o sin registrar: ${mal.map((m) => m.version).join(', ')}`)
   console.log('Hecho: todas las migraciones del repositorio están aplicadas y registradas.')
+  const con0009 = pendientes.some((m) => m.version === '0009')
+  const con0010 = pendientes.some((m) => m.version === '0010')
+  if (con0009 || con0010) {
+    const motivos = [
+      con0009 ? 'separar los tests y rellenar tests_storage_path y num_preguntas' : null,
+      con0010 ? 'poner a cada <Truco> su clave (para editar las mnemotecnias)' : null,
+    ].filter(Boolean).join(' y ')
+    console.log(`Siguiente paso: publica la web y vuelve a subir los temas (scripts/subir-temas.mts) para ${motivos}.`)
+  }
 }
 
 main().catch((e) => fallar('Error inesperado.', e))

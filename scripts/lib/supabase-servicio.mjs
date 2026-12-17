@@ -26,3 +26,6 @@ export function clienteServicio() {
 
 /** Bucket privado de los temas (0007_almacen_temas_privados.sql). */
 export const BUCKET = 'temas-privados'
+
+/** Bucket privado de las imágenes de las usuarias (0010_personalizacion.sql). */
+export const BUCKET_PERSONAL = 'material-personal'

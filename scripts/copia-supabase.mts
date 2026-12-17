@@ -7,7 +7,8 @@
 // todas las tablas de public y, si pg_dump está en el PATH, para añadir un
 // volcado SQL (esquema y datos).
 //
-// Deja en C:\Users\sergi\Documents\temas-web-privado\copias\<AAAA-MM-DD_HHMM>\:
+// Deja en <carpeta privada>/copias/<AAAA-MM-DD_HHMM>/ (la carpeta privada es, por
+// defecto, ../temas-web-privado junto al repositorio; ver TEMAS_WEB_PRIVADO_DIR):
 //   tablas/<tabla>.json      todas las filas de cada tabla de public
 //   auth-usuarios.json       id, correo, fechas y proveedor de cada cuenta
 //                            (sin hashes de contraseña, tokens ni metadatos)
@@ -25,7 +26,7 @@ import { spawnSync } from 'node:child_process'
 import fs from 'node:fs'
 import path from 'node:path'
 import { consultarSoloLectura } from './lib/cli-supabase.mjs'
-import { CARPETA_PRIVADA, exigirEntorno, exigirUrlBaseDeDatos, fallar, leerArgumentos, marcaDeTiempo, ocultar, registrarSecreto } from './lib/entorno.mjs'
+import { carpetaPrivada, exigirEntorno, exigirUrlBaseDeDatos, fallar, leerArgumentos, marcaDeTiempo, ocultar, registrarSecreto } from './lib/entorno.mjs'
 import { TABLAS } from './lib/estado-bd.mjs'
 import { clienteServicio } from './lib/supabase-servicio.mjs'
 
@@ -42,7 +43,7 @@ if (dbUrl) {
 }
 const { cliente, tipoClave } = clienteServicio()
 
-const destino = path.join(CARPETA_PRIVADA, 'copias', marcaDeTiempo())
+const destino = path.join(carpetaPrivada(), 'copias', marcaDeTiempo())
 if (fs.existsSync(destino)) fallar(`Ya existe ${destino}. Espera un minuto y repite.`)
 fs.mkdirSync(path.join(destino, 'tablas'), { recursive: true })
 console.log(`Copia en ${destino}`)

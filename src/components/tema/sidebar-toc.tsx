@@ -2,18 +2,25 @@
 
 import { useEffect, useState } from 'react'
 import { toast } from 'sonner'
-import { ChevronLeft, ChevronRight, List, MessageSquare } from 'lucide-react'
+import { ChevronLeft, ChevronRight, List, MessageSquare, X } from 'lucide-react'
 import { ScrollArea } from '@/components/ui/scroll-area'
 import { Sheet, SheetContent, SheetTitle, SheetTrigger } from '@/components/ui/sheet'
 import { useLocalStorage } from '@/hooks/use-local-storage'
-import { LLAMA_EXTERIOR } from '@/components/identidad/llama'
 import { cn } from '@/lib/utils'
 import { useViewerStore } from '@/store/viewer-store'
+import { usePersonalizacion } from './personalizacion-store'
 import { getScrollContainer } from './progress-tracker'
+import { RanuraRepaso } from './ranura-repaso'
 import type { Annotation, TocItem } from '@/types/database'
 
 interface SidebarTocProps {
+  temaId: number
   canAnnotate: boolean
+  /**
+   * Modo amplio: en escritorio el índice no ocupa columna; se abre como un
+   * panel encima del texto, dentro del visor (no desde el borde de la ventana).
+   */
+  amplio?: boolean
 }
 
 /** Encabezado que se está leyendo: el último que ha pasado por arriba. */
@@ -51,7 +58,16 @@ function useEncabezadoActivo(toc: TocItem[]): string | null {
 const PESTANA =
   'flex-1 flex items-center justify-center gap-1.5 px-3 py-2.5 font-heading text-sm font-bold transition-colors outline-none focus-visible:ring-3 focus-visible:ring-ring focus-visible:ring-inset'
 
-function TocContent({ canAnnotate }: { canAnnotate: boolean }) {
+function TocContent({
+  temaId,
+  canAnnotate,
+  onNavegar,
+}: {
+  temaId: number
+  canAnnotate: boolean
+  /** Tras saltar a un apartado (para cerrar el cajón). */
+  onNavegar?: () => void
+}) {
   const toc = useViewerStore((s) => s.toc)
   const activo = useEncabezadoActivo(toc)
   const annotations = useViewerStore((s) => s.annotations)
@@ -61,12 +77,14 @@ function TocContent({ canAnnotate }: { canAnnotate: boolean }) {
 
   function scrollToHeading(id: string) {
     document.getElementById(id)?.scrollIntoView({ behavior: 'smooth' })
+    onNavegar?.()
   }
 
   function scrollToParagraph(pid: string) {
     const el = document.querySelector(`[data-pid="${CSS.escape(pid)}"]`)
     if (el) {
       el.scrollIntoView({ behavior: 'smooth' })
+      onNavegar?.()
     } else {
       // El tema se ha actualizado y ese párrafo ya no existe: la nota se
       // conserva, pero no hay adónde ir.
@@ -78,8 +96,8 @@ function TocContent({ canAnnotate }: { canAnnotate: boolean }) {
 
   return (
     <div className="flex flex-col h-full">
-      {/* Tab switcher */}
-      <div className="flex border-b">
+      {/* Tab switcher (en el cajón móvil deja sitio a la X de cerrar) */}
+      <div className="flex border-b in-data-[slot=sheet-content]:pr-10">
         <button
           type="button"
           onClick={() => setTab('toc')}
@@ -108,41 +126,50 @@ function TocContent({ canAnnotate }: { canAnnotate: boolean }) {
         )}
       </div>
 
-      <ScrollArea className="flex-1">
+      <ScrollArea className="flex-1 min-h-0">
         {tab === 'toc' ? (
-          <nav className="p-3 space-y-0.5">
+          <nav className="p-3 space-y-0.5" aria-label="Apartados del tema">
             {toc.length === 0 && (
               <p className="text-xs text-muted-foreground px-2 py-4">Sin índice disponible</p>
             )}
             {toc.map((item: TocItem, i: number) => {
               const esActivo = item.id === activo
               return (
-                <button
-                  key={i}
-                  type="button"
-                  onClick={() => scrollToHeading(item.id)}
-                  aria-current={esActivo ? 'location' : undefined}
-                  className={cn(
-                    'flex w-full items-start gap-1.5 rounded-r border-l-[3px] py-1 pr-2 text-left text-sm leading-snug transition-colors outline-none hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring',
-                    item.level <= 2 ? 'font-heading font-bold text-titulo' : 'text-foreground/85',
-                    esActivo ? 'border-acento bg-accent' : 'border-transparent',
-                  )}
-                  style={{ paddingLeft: `${Math.max(0, item.level - 2) * 14 + 6}px` }}
-                >
-                  {item.level <= 2 && (
-                    <svg viewBox="0 0 24 24" className="mt-0.5 size-3.5 shrink-0" aria-hidden="true">
-                      <path d={LLAMA_EXTERIOR} fill="var(--fuego)" />
-                    </svg>
-                  )}
-                  <span className="line-clamp-2">{item.text}</span>
-                </button>
+                // Fila: el enlace al apartado y, a la derecha, la ranura del
+                // botón del taller del repaso (ver ranura-repaso.tsx).
+                <div key={i} className="toc-fila group/toc flex items-start gap-1">
+                  <button
+                    type="button"
+                    onClick={() => scrollToHeading(item.id)}
+                    aria-current={esActivo ? 'location' : undefined}
+                    className={cn(
+                      'flex min-w-0 flex-1 items-start rounded-r border-l-[3px] py-1 pr-2 text-left text-sm leading-snug transition-colors outline-none hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring',
+                      item.level <= 2 ? 'font-heading font-bold text-titulo' : 'text-foreground/85',
+                      // Apartado activo: indicador neutro (barra y fondo grises), sin color de marca.
+                      esActivo ? 'border-foreground/55 bg-muted text-foreground' : 'border-transparent',
+                    )}
+                    style={{ paddingLeft: `${Math.max(0, item.level - 2) * 14 + 8}px` }}
+                  >
+                    <span className="line-clamp-2">{item.text}</span>
+                  </button>
+                  <RanuraRepaso
+                    temaId={temaId}
+                    ancla={item.id}
+                    titulo={item.text}
+                    nivel={item.level}
+                    orden={i}
+                    variante="indice"
+                  />
+                </div>
               )
             })}
           </nav>
         ) : (
           <div className="p-3 space-y-2">
             {notes.length === 0 && (
-              <p className="text-xs text-muted-foreground px-2 py-4">Sin notas todavía</p>
+              <p className="text-xs text-muted-foreground px-2 py-4">
+                Sin notas todavía. Selecciona un texto y pulsa «Nota» para añadir una.
+              </p>
             )}
             {notes.map((note: Annotation) => (
               <button
@@ -164,49 +191,116 @@ function TocContent({ canAnnotate }: { canAnnotate: boolean }) {
   )
 }
 
-export function SidebarToc({ canAnnotate }: SidebarTocProps) {
-  const [open, setOpen] = useLocalStorage('sidebar-left', true)
+/** Panel encima del texto, dentro del visor (modo amplio en escritorio). */
+export function PanelSuperpuesto({
+  lado,
+  titulo,
+  abierto,
+  onCerrar,
+  ancho,
+  children,
+}: {
+  lado: 'izquierda' | 'derecha'
+  titulo: string
+  abierto: boolean
+  onCerrar: () => void
+  ancho: number
+  children: React.ReactNode
+}) {
+  useEffect(() => {
+    if (!abierto) return
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onCerrar()
+    }
+    document.addEventListener('keydown', onKey)
+    return () => document.removeEventListener('keydown', onKey)
+  }, [abierto, onCerrar])
 
-  // Mobile sheet
+  if (!abierto) return null
   return (
     <>
-      {/* Mobile */}
+      <div className="absolute inset-0 z-30 hidden bg-black/15 md:block" aria-hidden="true" onClick={onCerrar} />
+      <aside
+        aria-label={titulo}
+        className={cn(
+          'absolute inset-y-0 z-40 hidden flex-col bg-sidebar shadow-xl md:flex',
+          lado === 'izquierda' ? 'left-0 border-r' : 'right-0 border-l bg-background',
+        )}
+        style={{ width: `min(${ancho}px, 85%)` }}
+      >
+        <button
+          type="button"
+          onClick={onCerrar}
+          className={cn(
+            'absolute top-1.5 z-10 rounded p-1 text-muted-foreground outline-none hover:bg-muted hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring',
+            lado === 'izquierda' ? 'right-1.5' : 'left-1.5',
+          )}
+          aria-label={`Cerrar ${titulo.toLowerCase()}`}
+        >
+          <X className="size-4" aria-hidden="true" />
+        </button>
+        <div className={cn('flex h-full min-h-0 flex-col', lado === 'izquierda' ? 'pr-8' : 'pl-8')}>{children}</div>
+      </aside>
+    </>
+  )
+}
+
+export function SidebarToc({ temaId, canAnnotate, amplio = false }: SidebarTocProps) {
+  const [open, setOpen] = useLocalStorage('sidebar-left', true)
+  const panel = usePersonalizacion((s) => s.panel)
+  const setPanel = usePersonalizacion((s) => s.setPanel)
+  const [movilAbierto, setMovilAbierto] = useState(false)
+  const cerrar = () => setPanel(null)
+  const titulo = canAnnotate ? 'Índice y notas' : 'Índice'
+
+  return (
+    <>
+      {/* Móvil: cajón lateral con botón flotante (encima de la barra «Añadir») */}
       <div className="md:hidden">
-        <Sheet>
+        <Sheet open={movilAbierto} onOpenChange={setMovilAbierto}>
           <SheetTrigger
-            className="fixed bottom-4 left-4 z-30 inline-flex size-11 items-center justify-center rounded-full bg-marino text-white shadow-md outline-none hover:bg-marino/90 focus-visible:ring-4 focus-visible:ring-ring"
+            className="fixed bottom-[4.75rem] left-3 z-30 inline-flex size-11 items-center justify-center rounded-full bg-marino text-white shadow-md outline-none hover:bg-marino/90 focus-visible:ring-4 focus-visible:ring-ring"
             aria-label={canAnnotate ? 'Abrir índice y notas' : 'Abrir índice'}
           >
             <List className="h-5 w-5" aria-hidden="true" />
           </SheetTrigger>
-          <SheetContent side="left" className="w-72 p-0">
-            <SheetTitle className="sr-only">{canAnnotate ? 'Índice y notas' : 'Índice'}</SheetTitle>
-            <TocContent canAnnotate={canAnnotate} />
+          <SheetContent side="left" className="w-80 max-w-[88vw] p-0">
+            <SheetTitle className="sr-only">{titulo}</SheetTitle>
+            <TocContent temaId={temaId} canAnnotate={canAnnotate} onNavegar={() => setMovilAbierto(false)} />
           </SheetContent>
         </Sheet>
       </div>
 
-      {/* Desktop */}
-      <aside
-        aria-label="Índice del tema"
-        className={`hidden md:flex flex-col flex-shrink-0 border-r bg-sidebar transition-all duration-200 overflow-hidden ${
-          open ? 'w-[280px]' : 'w-0'
-        }`}
-      >
-        <TocContent canAnnotate={canAnnotate} />
-      </aside>
+      {amplio ? (
+        // Escritorio, modo amplio: panel plegado; se abre desde la barra del visor.
+        <PanelSuperpuesto lado="izquierda" titulo={titulo} abierto={panel === 'indice'} onCerrar={cerrar} ancho={320}>
+          <TocContent temaId={temaId} canAnnotate={canAnnotate} onNavegar={cerrar} />
+        </PanelSuperpuesto>
+      ) : (
+        <>
+          {/* Escritorio, modo página */}
+          <aside
+            aria-label="Índice del tema"
+            className={`hidden md:flex flex-col flex-shrink-0 border-r bg-sidebar transition-all duration-200 overflow-hidden ${
+              open ? 'w-[280px]' : 'w-0'
+            }`}
+          >
+            <TocContent temaId={temaId} canAnnotate={canAnnotate} />
+          </aside>
 
-      {/* Toggle button */}
-      <button
-        type="button"
-        onClick={() => setOpen(!open)}
-        className="hidden md:flex outline-none focus-visible:ring-3 focus-visible:ring-ring absolute left-0 top-1/2 -translate-y-1/2 z-30 bg-background border border-l-0 rounded-r-md p-1 shadow-sm hover:bg-muted transition-colors"
-        style={{ left: open ? '280px' : '0px' }}
-        aria-label={open ? 'Cerrar índice' : 'Abrir índice'}
-        aria-expanded={open}
-      >
-        {open ? <ChevronLeft className="h-3 w-3" /> : <ChevronRight className="h-3 w-3" />}
-      </button>
+          {/* Toggle button */}
+          <button
+            type="button"
+            onClick={() => setOpen(!open)}
+            className="hidden md:flex outline-none focus-visible:ring-3 focus-visible:ring-ring absolute left-0 top-1/2 -translate-y-1/2 z-30 bg-background border border-l-0 rounded-r-md p-1 shadow-sm hover:bg-muted transition-colors"
+            style={{ left: open ? '280px' : '0px' }}
+            aria-label={open ? 'Cerrar índice' : 'Abrir índice'}
+            aria-expanded={open}
+          >
+            {open ? <ChevronLeft className="h-3 w-3" /> : <ChevronRight className="h-3 w-3" />}
+          </button>
+        </>
+      )}
     </>
   )
 }

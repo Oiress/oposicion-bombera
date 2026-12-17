@@ -18,7 +18,6 @@ import {
   Check,
   Clock,
   Flame,
-  Lightbulb,
   Mic,
   Quote,
   RotateCcw,
@@ -28,7 +27,9 @@ import {
   TriangleAlert,
   X,
 } from 'lucide-react'
+import { esClaveTruco } from '@/lib/personalizacion/tipos'
 import { ANNOTATION_UI_ATTR } from './highlight-renderer'
+import { TrucoEditable } from './truco-editable'
 
 /*
  * Componentes propios de los temas (guía de estilo de los temas). Reglas:
@@ -126,26 +127,17 @@ export function Articulo({
   )
 }
 
-/** Mnemotecnia o asociación. El emoji hace de ancla visual. */
-export function Truco({ titulo, emoji, children }: ConHijos & { titulo?: Prop; emoji?: Prop }) {
-  const t = texto(titulo)
-  const e = texto(emoji)
+/**
+ * Mnemotecnia o asociación. El emoji hace de ancla visual. Con `clave` (la
+ * pone la compilación del tema) la usuaria puede tener su propia versión: ver
+ * truco-editable.tsx.
+ */
+export function Truco({ titulo, emoji, clave, children }: ConHijos & { titulo?: Prop; emoji?: Prop; clave?: Prop }) {
+  const k = texto(clave)
   return (
-    <div className="t-caja t-truco" role="note" aria-label={t ? `Truco: ${t}` : 'Truco'}>
-      <div className="t-cab">
-        <span className="t-chip">
-          <Lightbulb {...ICONO} />
-          Truco
-        </span>
-        {t && <span className="t-cab-titulo">{t}</span>}
-        {e && (
-          <span className="t-truco-emoji" aria-hidden="true">
-            {e}
-          </span>
-        )}
-      </div>
-      <div className="t-cuerpo">{children}</div>
-    </div>
+    <TrucoEditable titulo={texto(titulo)} emoji={texto(emoji)} clave={esClaveTruco(k) ? k : undefined}>
+      {children}
+    </TrucoEditable>
   )
 }
 

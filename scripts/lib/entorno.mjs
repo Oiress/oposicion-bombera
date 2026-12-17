@@ -40,11 +40,23 @@ export const RAIZ = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '
 
 /**
  * Carpeta privada (fuera del repositorio): copias, publicar, simulacion.
- * Se puede cambiar con TEMAS_WEB_PRIVADO_DIR.
+ * Por defecto, `../temas-web-privado`, junto a la carpeta del repositorio. Se
+ * cambia con TEMAS_WEB_PRIVADO_DIR. Desde una copia de trabajo (git worktree,
+ * p. ej. .claude/worktrees/…) hay que definirla: ahí «junto al repositorio»
+ * caería dentro de la copia principal. Se calcula al usarla, para que los
+ * scripts que no la necesitan funcionen igual desde una copia de trabajo.
+ * @returns {string}
  */
-export const CARPETA_PRIVADA = process.env.TEMAS_WEB_PRIVADO_DIR?.trim() || 'C:\\Users\\sergi\\Documents\\temas-web-privado'
-if (path.resolve(CARPETA_PRIVADA).toLowerCase().startsWith(RAIZ.toLowerCase() + path.sep)) {
-  fallar('TEMAS_WEB_PRIVADO_DIR no puede estar dentro del repositorio.')
+export function carpetaPrivada() {
+  const desdeEntorno = process.env.TEMAS_WEB_PRIVADO_DIR?.trim()
+  if (!desdeEntorno && /[\\/]\.claude[\\/]worktrees[\\/]/i.test(RAIZ + path.sep)) {
+    fallar('Desde una copia de trabajo hay que definir TEMAS_WEB_PRIVADO_DIR con la ruta de la carpeta privada.')
+  }
+  const carpeta = path.resolve(desdeEntorno || path.join(RAIZ, '..', 'temas-web-privado'))
+  if (carpeta.toLowerCase().startsWith(RAIZ.toLowerCase() + path.sep)) {
+    fallar('TEMAS_WEB_PRIVADO_DIR no puede estar dentro del repositorio.')
+  }
+  return carpeta
 }
 
 /** Valores que nunca deben aparecer en pantalla. Se rellenan al leer el entorno. */

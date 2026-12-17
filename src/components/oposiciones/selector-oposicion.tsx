@@ -1,5 +1,6 @@
 'use client'
 
+import Image from 'next/image'
 import Link from 'next/link'
 import { ArrowRight } from 'lucide-react'
 import { LlamaTema } from '@/components/identidad/llama-tema'
@@ -10,6 +11,7 @@ import { OPOSICIONES, ULTIMA_OPOSICION_KEY, type OposicionInfo } from '@/lib/opo
 import { contarAprendidos, useProgresos } from '@/lib/use-progresos'
 import { useTemario } from '@/lib/use-temario'
 import { IDENTIDAD } from './identidad'
+import type { LogoOposicion, LogosOposicion } from './logos'
 
 /** Llamas de la mini fila de progreso de cada tarjeta. */
 const LLAMAS_FILA = 10
@@ -17,22 +19,31 @@ const LLAMAS_FILA = 10
 /**
  * Las tres oposiciones para elegir. La última elegida se destaca, pero no se
  * salta esta pantalla. Cada tarjeta lee su temario (público) para contar los
- * temas y, con sesión, cuántos están aprendidos.
+ * temas y, con sesión, cuántos están aprendidos. `logos` trae, de las que
+ * tienen logotipo en public/logos/, su URL (se buscan al compilar).
  */
-export function SelectorOposicion() {
+export function SelectorOposicion({ logos = {} }: { logos?: LogosOposicion }) {
   const [ultima] = useLocalStorage<string | null>(ULTIMA_OPOSICION_KEY, null)
 
   return (
     <ul className="grid gap-5 md:grid-cols-3">
       {OPOSICIONES.map((o) => (
-        <TarjetaOposicion key={o.slug} oposicion={o} esUltima={ultima === o.slug} />
+        <TarjetaOposicion key={o.slug} oposicion={o} esUltima={ultima === o.slug} logo={logos[o.slug] ?? null} />
       ))}
     </ul>
   )
 }
 
-function TarjetaOposicion({ oposicion: o, esUltima }: { oposicion: OposicionInfo; esUltima: boolean }) {
-  const { corto, organismo, Icono } = IDENTIDAD[o.slug]
+function TarjetaOposicion({
+  oposicion: o,
+  esUltima,
+  logo,
+}: {
+  oposicion: OposicionInfo
+  esUltima: boolean
+  logo: LogoOposicion | null
+}) {
+  const { corto, organismo, Icono, logoAlt } = IDENTIDAD[o.slug]
   const temarioState = useTemario(o.slug)
   const session = useSession()
   const temario = temarioState.status === 'ready' ? temarioState.temario : null
@@ -59,15 +70,38 @@ function TarjetaOposicion({ oposicion: o, esUltima }: { oposicion: OposicionInfo
         <div className={cn('h-1', activa ? 'bg-acento' : 'bg-muted-foreground/40')} aria-hidden="true" />
         <div className="flex flex-1 flex-col gap-2 p-5">
           <div className="mb-1 flex items-start justify-between gap-3">
-            <span
-              className={cn(
-                'flex size-12 items-center justify-center rounded-full',
-                activa ? 'bg-acento text-acento-foreground' : 'bg-muted text-muted-foreground',
-              )}
-              aria-hidden="true"
-            >
-              <Icono className="size-6" />
-            </span>
+            {logo ? (
+              // Caja fija: todos los logos ocupan lo mismo y object-contain
+              // evita deformarlos. La placa es la misma en claro y en oscuro:
+              // blanca, o marino (#0a416a fijo, no el token, que en oscuro se
+              // funde con la tarjeta) para los logos de letras blancas.
+              <span
+                className={cn(
+                  'flex h-20 w-32 shrink-0 items-center justify-center rounded-lg border p-1.5 shadow-sm',
+                  logo.placa === 'oscura'
+                    ? 'border-transparent bg-[#0a416a] dark:border-white/30'
+                    : 'border-marino/15 bg-white dark:border-white/30',
+                )}
+              >
+                <Image
+                  src={logo.src}
+                  alt={logoAlt}
+                  width={192}
+                  height={96}
+                  className="h-full w-full object-contain"
+                />
+              </span>
+            ) : (
+              <span
+                className={cn(
+                  'flex size-12 items-center justify-center rounded-full',
+                  activa ? 'bg-acento text-acento-foreground' : 'bg-muted text-muted-foreground',
+                )}
+                aria-hidden="true"
+              >
+                <Icono className="size-6" />
+              </span>
+            )}
             <div className="flex flex-col items-end gap-1 text-right">
               {esUltima && (
                 <span

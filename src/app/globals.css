@@ -338,26 +338,38 @@
     background: repeating-linear-gradient(-45deg, #fcbf49 0 0.375rem, #16181d 0.375rem 0.75rem);
   }
 
-  /* Título «de fuego»: solo ≥ 2rem y sobre marino (AA de texto grande) */
+  /* Título «de fuego»: solo ≥ 2rem y sobre fondo oscuro (marino o el negro
+     de la escalera). Relleno de fuego SIN contorno: el -webkit-text-stroke
+     dibujaba los solapes internos de los trazos de Inter variable y se veían
+     líneas montadas. Los tres tonos pasan AA de texto grande sobre marino
+     (#ff6b4a 3,7:1, naranja 4:1, ámbar 8:1). El degradado se repite en cada
+     línea (1lh), así que un título partido en dos se ve igual en las dos.
+     Interlineado con aire para las tildes y espaciado normal (no junta letras). */
   .titulo-fuego {
     font-family: var(--font-display);
     font-weight: 900;
     text-transform: uppercase;
-    letter-spacing: -0.01em;
-    line-height: 1;
-    background: linear-gradient(180deg, #e0381b 0%, #f77f00 55%, #fcbf49 100%);
-    -webkit-background-clip: text;
-    background-clip: text;
-    color: transparent;
-    -webkit-text-stroke: 0.06em #0b1d33;
-    paint-order: stroke fill;
-    filter: drop-shadow(0 0.06em 0 rgb(0 0 0 / 0.55));
+    letter-spacing: 0.01em;
+    line-height: 1.12;
+    text-wrap: balance;
+    overflow-wrap: break-word;
+    color: var(--ambar);
+    filter: drop-shadow(0 0.045em 0 rgb(0 0 0 / 0.45));
+  }
+  @supports ((background-clip: text) or (-webkit-background-clip: text)) {
+    .titulo-fuego {
+      background-image: linear-gradient(180deg, #ff6b4a 12%, #f77f00 52%, #fcbf49 88%);
+      background-size: 100% 1lh;
+      background-repeat: repeat;
+      -webkit-background-clip: text;
+      background-clip: text;
+      color: transparent;
+    }
   }
   @media (forced-colors: active) {
     .titulo-fuego {
       color: CanvasText;
       background: none;
-      -webkit-text-stroke: 0;
       filter: none;
     }
   }
@@ -670,6 +682,12 @@
   text-transform: uppercase;
   white-space: nowrap;
 }
+/* El rótulo de los epígrafes va solo en su línea: si la columna es muy
+   estrecha (barra lateral y dos paneles abiertos a 1024 px), se parte. */
+.t-epigrafes > .t-cab > .t-chip {
+  max-width: 100%;
+  white-space: normal;
+}
 .t-chip svg {
   width: 0.8rem;
   height: 0.8rem;
@@ -762,7 +780,10 @@
   color: var(--articulo-fg);
   font-weight: 800;
   font-size: 0.875rem;
-  white-space: nowrap;
+  /* Un chip largo («Art. 12 Decreto-ley 1/2025 (…)») en una columna estrecha
+     se parte en vez de salirse. */
+  max-width: 100%;
+  white-space: normal;
 }
 .t-articulo-sumilla {
   font-weight: 700;
@@ -886,8 +907,11 @@
   margin: 1.75rem 0;
 }
 @media (min-width: 48rem) {
+  /* Dos columnas solo si cada una tiene al menos 16rem: en el visor con los
+     paneles abiertos (p. ej. a 1024 px) la columna de lectura es estrecha y
+     dos fichas dejaban las palabras fuera de su caja. */
   .t-fichas {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 16rem), 1fr));
   }
 }
 .t-ficha {
@@ -1185,6 +1209,93 @@
   margin-bottom: 0;
 }
 
+/* ── Tests (apartado de tests): la misma tarjeta que Pregunta ─────────────── */
+.t-test {
+  padding: 1rem 1.15rem 1.1rem;
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 0.75rem;
+}
+@media (max-width: 30rem) {
+  .t-test {
+    padding: 0.85rem 0.8rem 0.95rem;
+  }
+}
+.t-test .t-test-num {
+  margin: 0;
+  background: var(--marino);
+  color: #fff;
+}
+.dark .t-test .t-test-num {
+  background: var(--clave-borde);
+  color: var(--marino-profundo);
+}
+.t-test-de {
+  font-weight: 700;
+  opacity: 0.85;
+}
+.t-test-marcada {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  font-weight: 800;
+  font-size: 0.75rem;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--truco-etiqueta-fg);
+}
+.dark .t-test-marcada {
+  color: var(--ambar);
+}
+.t-test-marcada svg {
+  width: 0.9rem;
+  height: 0.9rem;
+}
+.t-test-tema {
+  flex-basis: 100%;
+  font-family: var(--font-sans);
+  font-size: 0.8125rem;
+  color: var(--muted-foreground);
+}
+.t-test-enunciado.tema-content.prose {
+  font-size: 1.0625rem;
+  line-height: 1.6;
+  font-weight: 500;
+  margin: 0.4rem 0 0.85rem;
+}
+.t-test-enunciado > :first-child {
+  margin-top: 0;
+}
+.t-test-enunciado > :last-child {
+  margin-bottom: 0;
+}
+.t-test-opciones {
+  list-style: none;
+  display: grid;
+  gap: 0.5rem;
+  margin: 0;
+  padding: 0;
+}
+.t-test-opciones > li {
+  margin: 0;
+  padding: 0;
+}
+.t-test-opciones .katex {
+  font-size: 1.08em;
+}
+.t-opcion[data-estado='elegida'] {
+  border-color: var(--acento);
+  background: color-mix(in oklab, var(--acento) 10%, var(--background));
+  box-shadow: inset 0 0 0 1px var(--acento);
+}
+.t-opcion[data-estado='elegida'] .t-opcion-estado {
+  color: var(--acento-texto);
+}
+.t-test .t-explicacion .tema-content.prose {
+  font-size: 0.9688rem;
+  line-height: 1.65;
+}
+
 /* ── Guion ─────────────────────────────────────────────────────────────────── */
 .t-guion {
   background: var(--clave);
@@ -1274,5 +1385,97 @@ thead .t-cifra {
 @media (prefers-reduced-motion: reduce) {
   .t-opcion {
     transition: none;
+  }
+}
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   PLANIFICADOR (src/components/planificador/)
+   Azul = temas generales, rojo = temas específicos, neutro = texto libre.
+   Azul mediterráneo y fuego de la paleta: distintos del marino de las bandas
+   (1,96:1 entre sí) y sin tocar los colores de bloque ni de la Escalera.
+   Contraste: blanco sobre azul 5,4:1 y sobre rojo 5,5:1; en oscuro, marino
+   profundo sobre azul 7,9:1 y sobre rojo 6,6:1. El texto de los elementos va
+   en el color de texto normal sobre un tinte suave (más de 12:1).
+   ═══════════════════════════════════════════════════════════════════════════ */
+:root {
+  --plan-general: oklch(0.521 0.114 243.2);         /* #1d6fa5 */
+  --plan-especifico: oklch(0.540 0.188 31.5);       /* #c4301a */
+  --plan-libre: oklch(0.501 0.025 259.2);           /* #5b6472 */
+  --plan-sobre: oklch(1 0 0);                       /* texto sobre la insignia */
+}
+.dark {
+  --plan-general: oklch(0.759 0.128 250.5);         /* #6fb6ff */
+  --plan-especifico: oklch(0.729 0.169 34.1);       /* #ff7a5c */
+  --plan-libre: oklch(0.766 0.024 254.4);           /* #a9b4c2 */
+  --plan-sobre: oklch(0.228 0.049 254.6);           /* #0b1d33 */
+}
+[data-clase='general'] {
+  --plan-c: var(--plan-general);
+}
+[data-clase='especifico'] {
+  --plan-c: var(--plan-especifico);
+}
+[data-clase='libre'] {
+  --plan-c: var(--plan-libre);
+}
+[data-clase] {
+  --plan-c-suave: color-mix(in oklch, var(--plan-c) 13%, var(--card));
+}
+
+@layer components {
+  /* Elemento del plan (chip de la rejilla y fila del día) */
+  .plan-elemento {
+    border-left: 4px solid var(--plan-c);
+    background: var(--plan-c-suave);
+    color: var(--foreground);
+  }
+  .plan-elemento[data-hecho='true'] {
+    background: color-mix(in oklch, var(--plan-c) 5%, var(--card));
+    border-left-style: dashed;
+  }
+  .plan-elemento[data-hecho='true'] .plan-titulo {
+    text-decoration: line-through;
+    text-decoration-thickness: 2px;
+    text-decoration-color: color-mix(in oklch, var(--foreground) 55%, transparent);
+    color: var(--muted-foreground);
+  }
+  .plan-elemento[data-pendiente='true'] {
+    opacity: 0.7;
+  }
+  /* Insignia «T3» en el color de la clase */
+  .plan-insignia {
+    background: var(--plan-c);
+    color: var(--plan-sobre);
+    font-family: var(--font-heading);
+    font-weight: 900;
+    font-variant-numeric: tabular-nums;
+    border-radius: 4px;
+    line-height: 1;
+  }
+  .plan-punto {
+    background: var(--plan-c);
+    border-radius: 9999px;
+  }
+  /* Día de la rejilla sobre el que se está soltando */
+  .plan-dia[data-soltar='true'] {
+    outline: 2px dashed var(--ring);
+    outline-offset: -3px;
+    background: var(--accent);
+  }
+  .plan-barra {
+    background: color-mix(in oklch, var(--plan-c) 18%, var(--muted));
+  }
+  .plan-barra > span {
+    background: var(--plan-c);
+  }
+}
+
+@media (forced-colors: active) {
+  .plan-elemento {
+    border-left-color: CanvasText;
+  }
+  .plan-insignia,
+  .plan-punto {
+    forced-color-adjust: none;
   }
 }

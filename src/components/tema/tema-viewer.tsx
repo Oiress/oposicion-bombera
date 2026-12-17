@@ -5,8 +5,8 @@ import { toast } from 'sonner'
 import { cn } from '@/lib/utils'
 import { errorDetail } from '@/lib/supabase/errors'
 import { useTemaVisit, useViewerStore, type ViewerRole } from '@/store/viewer-store'
+import { cargarEdicionesTruco, cargarInsertos } from '@/lib/personalizacion/datos'
 import { DrawingCanvas } from './drawing-canvas'
-import { DrawingToolbar } from './drawing-toolbar'
 import { SelectionToolbar } from './selection-toolbar'
 import {
   HighlightEditor,
@@ -18,6 +18,9 @@ import { getScrollContainer, useProgressTracker } from './progress-tracker'
 import { AnnotationContext, TemaMdx, useMissingComponents } from './tema-mdx'
 import type { TemaContent } from './tema-content'
 import { createAnnotation, fetchAnnotations, fetchProgress, type ProgressRow } from './viewer-data'
+import { HuecoInsertos, pedirUrls, SinUbicar } from './insertos'
+import { usePersonalizacion } from './personalizacion-store'
+import { ANNOTATION_UI_ATTR } from './highlight-renderer'
 
 interface TemaViewerProps {
   slug: string
@@ -69,6 +72,110 @@ function TemaViewerInner({ temaId, titulo, content, userRole, canAnnotate }: Tem
   useLayoutEffect(() => {
     setUserRole(userRole)
   }, [temaId, userRole, setUserRole])
+
+  // Personalización (textos, imágenes y mnemotecnias propias): estado limpio en cada visita
+  useLayoutEffect(() => {
+    usePersonalizacion.getState().empezar(temaId)
+    return () => usePersonalizacion.getState().terminar(temaId)
+  }, [temaId])
+
+  useEffect(() => {
+    if (!canAnnotate) return
+    let cancelled = false
+    const p = usePersonalizacion.getState()
+    cargarInsertos(temaId)
+      .then((insertos) => {
+        if (cancelled) return
+        p.setInsertos(temaId, insertos)
+        const rutas = insertos.flatMap((i) => (i.imagen_path ? [i.imagen_path] : []))
+        void pedirUrls(rutas)
+      })
+      .catch((error: unknown) => {
+        if (cancelled) return
+        p.setCargaInsertos('error')
+        toast.error('No se han podido cargar tus textos e imágenes de este tema', {
+          description: errorDetail(error),
+        })
+      })
+    cargarEdicionesTruco(temaId)
+      .then((ediciones) => {
+        if (!cancelled) p.setEdiciones(temaId, ediciones)
+      })
+      .catch((error: unknown) => {
+        if (cancelled) return
+        p.setCargaEdiciones('error')
+        toast.error('No se han podido cargar tus versiones de las mnemotecnias', {
+          description: errorDetail(error),
+        })
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [temaId, canAnnotate])
+
+  // Bloques del contenido: qué data-pid existen (para «Sin ubicar») y cuáles
+  // admiten añadidos detrás (los que no tienen otros bloques dentro y no están
+  // en una tarjeta estrecha), en orden.
+  useEffect(() => {
+    const article = contentRef.current?.querySelector('article')
+    if (!article) return
+    const pids = new Set<string>()
+    const anclas: string[] = []
+    article.querySelectorAll<HTMLElement>('[data-pid]').forEach((el) => {
+      const pid = el.dataset.pid
+      if (!pid) return
+      pids.add(pid)
+      // Las tarjetas estrechas (epígrafes, fichas) no admiten añadidos dentro:
+      // el editor no cabría.
+      if (!el.querySelector('[data-pid]') && !el.closest('.t-epigrafes, .t-fichas')) anclas.push(pid)
+    })
+    usePersonalizacion.getState().setPids(pids, [...new Set(anclas)])
+  }, [content])
+
+  // Enlace a un apartado (…/tema/?t=<slug>#<ancla>): se baja a él cuando el
+  // contenido ya está pintado, y otra vez cuando llegan los añadidos (que
+  // pueden empujarlo), salvo que la usuaria ya se haya movido.
+  const hashRef = useRef<{ id: string; tocado: boolean } | null>(null)
+  useEffect(() => {
+    const irAlAncla = (smooth: boolean) => {
+      const id = decodeURIComponent(window.location.hash.slice(1))
+      if (!id) return false
+      const el = document.getElementById(id)
+      if (!el || !contentRef.current?.contains(el)) return false
+      hashRef.current = { id, tocado: false }
+      restoredRef.current = true // No se restaura «donde lo dejaste»: manda el enlace.
+      el.scrollIntoView({ behavior: smooth ? 'smooth' : 'auto', block: 'start' })
+      return true
+    }
+    const frame = requestAnimationFrame(() => irAlAncla(false))
+    const tocar = () => {
+      if (hashRef.current) hashRef.current.tocado = true
+    }
+    const onHash = () => irAlAncla(true)
+    window.addEventListener('hashchange', onHash)
+    const container = getScrollContainer() ?? window
+    container.addEventListener('wheel', tocar, { passive: true })
+    container.addEventListener('touchmove', tocar, { passive: true })
+    window.addEventListener('keydown', tocar)
+    return () => {
+      cancelAnimationFrame(frame)
+      window.removeEventListener('hashchange', onHash)
+      container.removeEventListener('wheel', tocar)
+      container.removeEventListener('touchmove', tocar)
+      window.removeEventListener('keydown', tocar)
+    }
+  }, [content])
+
+  const cargaInsertos = usePersonalizacion((s) => s.cargaInsertos)
+  const cargaEdiciones = usePersonalizacion((s) => s.cargaEdiciones)
+  useEffect(() => {
+    const h = hashRef.current
+    if (!h || h.tocado) return
+    const frame = requestAnimationFrame(() => {
+      document.getElementById(h.id)?.scrollIntoView({ behavior: 'auto', block: 'start' })
+    })
+    return () => cancelAnimationFrame(frame)
+  }, [cargaInsertos, cargaEdiciones])
 
   // Índice del tema (viene con el contenido)
   useEffect(() => {
@@ -175,6 +282,13 @@ function TemaViewerInner({ temaId, titulo, content, userRole, canAnnotate }: Tem
       setSelection(null)
       return
     }
+    // Lo añadido por la usuaria (y la interfaz) no se subraya.
+    const enUi = (n: Node) =>
+      (n instanceof Element ? n : n.parentElement)?.closest(`[${ANNOTATION_UI_ATTR}]`) != null
+    if (enUi(range.startContainer) || enUi(range.endContainer)) {
+      setSelection(null)
+      return
+    }
 
     const closestBlock = (start: Node | null): HTMLElement | null => {
       for (let node = start; node && node !== container; node = node.parentNode) {
@@ -277,7 +391,6 @@ function TemaViewerInner({ temaId, titulo, content, userRole, canAnnotate }: Tem
 
   return (
     <div className="relative">
-      <DrawingToolbar />
 
       {missing.length > 0 && (
         <p
@@ -310,7 +423,9 @@ function TemaViewerInner({ temaId, titulo, content, userRole, canAnnotate }: Tem
               if (openHighlightEditor(e.target)) e.preventDefault()
             }}
           >
+            {canAnnotate && <HuecoInsertos pid={null} />}
             <TemaMdx source={content.mdx} missing={missing} />
+            {canAnnotate && <SinUbicar />}
           </article>
         </AnnotationContext.Provider>
       </div>

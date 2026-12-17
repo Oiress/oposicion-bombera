@@ -22,12 +22,18 @@ import { cn } from '@/lib/utils'
 import { COMPONENTES_EXTRA } from './componentes-extra'
 import { NoteMarginIcon } from './note-margin-icon'
 import { HighlightedContent } from './highlight-renderer'
+import { HuecoInsertos } from './insertos'
+import { RanuraRepasoEncabezado } from './ranura-repaso'
 
 // ── Bloques anotables ─────────────────────────────────────────────────────────
 //
 // Cada bloque del tema (p, li, h2…h4, blockquote, table y los párrafos de
 // dentro de los componentes) llega del almacén con un `data-pid` estable. Los
 // subrayados, las notas y el progreso se guardan contra ese id.
+//
+// Detrás de cada bloque va su <HuecoInsertos>: los textos e imágenes que la
+// usuaria ha añadido ahí y, al elegir dónde añadir, el punto de inserción. En
+// los <li> va dentro (al final), porque un <ul> solo admite <li>.
 
 interface AnnotationContextValue {
   temaId: number
@@ -69,21 +75,38 @@ function makeAnnotatableBlock(tag: string, renderAs: ElementType = tag as Elemen
       />
     )
     const content = <HighlightedContent pid={pid}>{children}</HighlightedContent>
+    const hueco = <HuecoInsertos pid={pid} />
     if (isHeading) {
       // El nombre accesible del encabezado es solo su texto, sin el
-      // "Añadir nota al párrafo" del botón que lleva dentro.
+      // "Ver nota" del botón ni la ranura del repaso que lleva dentro.
       return (
-        <Tag className={cn('group/block', className)} {...props} aria-labelledby={labelId}>
+        <>
+          <Tag className={cn('group/block', className)} {...props} aria-labelledby={labelId}>
+            {icon}
+            <span id={labelId}>{content}</span>
+            <RanuraRepasoEncabezado temaId={ctx.temaId} ancla={typeof props.id === 'string' ? props.id : undefined} />
+          </Tag>
+          {hueco}
+        </>
+      )
+    }
+    if (tag === 'li') {
+      return (
+        <Tag className={cn('group/block', className)} {...props}>
           {icon}
-          <span id={labelId}>{content}</span>
+          {content}
+          {hueco}
         </Tag>
       )
     }
     return (
-      <Tag className={cn('group/block', className)} {...props}>
-        {icon}
-        {content}
-      </Tag>
+      <>
+        <Tag className={cn('group/block', className)} {...props}>
+          {icon}
+          {content}
+        </Tag>
+        {hueco}
+      </>
     )
   }
   AnnotatableBlock.displayName = `AnnotatableBlock(${tag})`
@@ -108,12 +131,15 @@ function AnnotatableTable({ children, className, ...props }: BlockProps) {
     )
   }
   return (
-    <div className="tema-tabla group/block">
-      <NoteMarginIcon pid={pid} temaId={ctx.temaId} />
-      <table className={className} {...props}>
-        <HighlightedContent pid={pid}>{children}</HighlightedContent>
-      </table>
-    </div>
+    <>
+      <div className="tema-tabla group/block">
+        <NoteMarginIcon pid={pid} temaId={ctx.temaId} />
+        <table className={className} {...props}>
+          <HighlightedContent pid={pid}>{children}</HighlightedContent>
+        </table>
+      </div>
+      <HuecoInsertos pid={pid} />
+    </>
   )
 }
 

@@ -7,11 +7,16 @@ import type { TocItem } from '@/types/database'
 export const TEMAS_BUCKET = 'temas-privados'
 
 /**
- * Contenido de un tema tal como está en el almacén (formato 1 del contrato):
- * el MDX ya compilado con next-mdx-remote/serialize y el índice.
+ * Contenido de un tema tal como está en el almacén: el MDX ya compilado con
+ * next-mdx-remote/serialize y el índice.
+ * - Formato 1: las preguntas («Ponte a prueba») van dentro del tema.
+ * - Formato 2: el tema va sin preguntas; su test está aparte
+ *   (`<oposicion>/tests/<slug>.json`) y `preguntas` dice cuántas tiene.
  */
 export interface TemaContent {
-  formato: 1
+  formato: 1 | 2
+  /** Preguntas del test del tema (formato 2); null si no lo dice. */
+  preguntas: number | null
   oposicion: string
   slug: string
   titulo: string
@@ -41,15 +46,19 @@ function parseIndice(value: unknown): TocItem[] {
 
 /** Valida el JSON del almacén. Lanza DataError si no tiene el formato esperado. */
 export function parseTemaContent(raw: unknown): TemaContent {
-  if (!isRecord(raw) || raw.formato !== 1 || !isRecord(raw.mdx)) {
+  if (!isRecord(raw) || (raw.formato !== 1 && raw.formato !== 2) || !isRecord(raw.mdx)) {
     throw new DataError(FORMAT_ERROR, 'invalid')
   }
   const { compiledSource, frontmatter, scope } = raw.mdx
   if (typeof compiledSource !== 'string' || !compiledSource) {
     throw new DataError(FORMAT_ERROR, 'invalid')
   }
+  const preguntas = raw.formato === 2 && typeof raw.preguntas === 'number' && Number.isInteger(raw.preguntas) && raw.preguntas >= 0
+    ? raw.preguntas
+    : null
   return {
-    formato: 1,
+    formato: raw.formato,
+    preguntas,
     oposicion: typeof raw.oposicion === 'string' ? raw.oposicion : '',
     slug: typeof raw.slug === 'string' ? raw.slug : '',
     titulo: typeof raw.titulo === 'string' ? raw.titulo : '',

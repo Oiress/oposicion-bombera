@@ -1,10 +1,16 @@
 // @ts-check
-// Compilación de un tema MDX al JSON del almacén (formato 1).
+// Compilación de un tema MDX al JSON del almacén (formato 2) y de sus
+// preguntas al JSON de test (ver scripts/lib/preguntas.mjs).
 //
 //   - serialize() de next-mdx-remote/serialize 6.0.0, con blockJS (por defecto),
 //     remark-gfm, remark-math y rehype-katex;
 //   - un validador remark: solo los componentes de la guía de estilo, props de
 //     texto, sin HTML suelto, sin imágenes y sin enlaces raros;
+//   - un plugin remark que separa las <Pregunta> y quita el encabezado «Ponte
+//     a prueba»: el tema compilado y su índice salen sin preguntas;
+//   - un plugin remark que pone a cada <Truco> (mnemotecnia) la prop
+//     clave="truco:<10 hex>", estable, para que la usuaria pueda guardar su
+//     versión (tabla ediciones_truco, 0010);
 //   - un plugin rehype que pone data-pid estable a cada bloque anotable y id a
 //     los encabezados, y que construye el índice.
 //
@@ -16,6 +22,7 @@ import { serialize } from 'next-mdx-remote/serialize'
 import rehypeKatex from 'rehype-katex'
 import remarkGfm from 'remark-gfm'
 import remarkMath from 'remark-math'
+import { compilarPreguntas, remarkSepararPreguntas } from './preguntas.mjs'
 
 /** Componentes de la guía de estilo y sus props conocidas. */
 export const COMPONENTES = {
@@ -98,6 +105,67 @@ export function pidDe(etiqueta, texto, vistos) {
   const n = (vistos.get(h) ?? 0) + 1
   vistos.set(h, n)
   return n === 1 ? `p-${h}` : `p-${h}-${n}`
+}
+
+/**
+ * Texto de un nodo mdast para la clave de un <Truco>: texto, código y el TeX
+ * de las fórmulas, separados por espacios.
+ * @param {any} nodo
+ * @returns {string}
+ */
+function textoMd(nodo) {
+  if (!nodo) return ''
+  if (typeof nodo.value === 'string' && ['text', 'inlineCode', 'code', 'inlineMath', 'math'].includes(nodo.type)) return nodo.value
+  if (Array.isArray(nodo.children)) return nodo.children.map(textoMd).join(' ')
+  return ''
+}
+
+/**
+ * Clave estable de un <Truco>: sha256 del título y del texto normalizados
+ * (minúsculas, espacios colapsados) más el orden de aparición entre los
+ * trucos iguales del tema:
+ *   truco:<10 hex>      primera aparición
+ *   truco:<10 hex>-2    segunda aparición del mismo título y texto, etc.
+ * El emoji no cuenta: cambiarlo no pierde la versión de la usuaria.
+ * @param {string} titulo
+ * @param {string} texto
+ * @param {Map<string, number>} vistas
+ */
+export function claveDeTruco(titulo, texto, vistas) {
+  const h = createHash('sha256').update(`${normalizar(titulo)}\n${normalizar(texto)}`).digest('hex').slice(0, 10)
+  const n = (vistas.get(h) ?? 0) + 1
+  vistas.set(h, n)
+  return n === 1 ? `truco:${h}` : `truco:${h}-${n}`
+}
+
+/** Formato de la clave (igual que el CHECK de ediciones_truco en 0010). */
+export const FORMATO_CLAVE_TRUCO = /^truco:[0-9a-f]{10}(-[0-9]+)?$/
+
+/**
+ * Plugin remark: pone clave="truco:…" a cada <Truco> (sustituye la que
+ * trajera la fuente) y la apunta en salida.trucos.
+ * @param {{ trucos: { clave: string, titulo: string, linea: number }[], lineasFrontmatter: number }} salida
+ */
+function remarkClavesTruco(salida) {
+  return () => (/** @type {any} */ arbol) => {
+    const vistas = new Map()
+    /** @param {any} nodo */
+    const visitar = (nodo) => {
+      if ((nodo.type === 'mdxJsxFlowElement' || nodo.type === 'mdxJsxTextElement') && nodo.name === 'Truco') {
+        const attrs = /** @type {any[]} */ (nodo.attributes ?? [])
+        const t = attrs.find((a) => a.type === 'mdxJsxAttribute' && a.name === 'titulo')
+        const titulo = typeof t?.value === 'string' ? t.value : ''
+        const clave = claveDeTruco(titulo, textoMd(nodo), vistas)
+        nodo.attributes = [
+          ...attrs.filter((a) => !(a.type === 'mdxJsxAttribute' && a.name === 'clave')),
+          { type: 'mdxJsxAttribute', name: 'clave', value: clave },
+        ]
+        salida.trucos.push({ clave, titulo: limpio(titulo), linea: nodo.position ? nodo.position.start.line + salida.lineasFrontmatter : 0 })
+      }
+      if (Array.isArray(nodo.children)) nodo.children.forEach(visitar)
+    }
+    visitar(arbol)
+  }
 }
 
 /**
@@ -203,6 +271,8 @@ function remarkValidar(salida) {
  * @returns {Promise<{
  *   mdx: { compiledSource: string, frontmatter: Record<string, unknown>, scope: Record<string, unknown> },
  *   indice: { id: string, texto: string, nivel: number }[],
+ *   preguntas: import('./preguntas.mjs').PreguntaCompilada[],
+ *   trucos: { clave: string, titulo: string, linea: number }[],
  *   errores: string[],
  *   avisos: string[],
  * }>}
@@ -216,6 +286,8 @@ export async function compilarTema(fuente) {
     errores: /** @type {string[]} */ ([]),
     avisos: /** @type {string[]} */ ([]),
     lineasFrontmatter: fm ? fm[0].split('\n').length - 1 : 0,
+    preguntas: /** @type {import('./preguntas.mjs').PreguntaFuente[]} */ ([]),
+    trucos: /** @type {{ clave: string, titulo: string, linea: number }[]} */ ([]),
   }
   // process.env.NODE_ENV es de solo lectura en los tipos de Next.
   const env = /** @type {Record<string, string | undefined>} */ (process.env)
@@ -228,14 +300,19 @@ export async function compilarTema(fuente) {
       blockJS: true,
       blockDangerousJS: true,
       mdxOptions: {
-        remarkPlugins: [remarkValidar(salida), remarkGfm, remarkMath],
+        // Se valida todo (también las preguntas), luego se separan y, en lo
+        // que queda del tema, cada <Truco> recibe su clave.
+        remarkPlugins: [remarkValidar(salida), remarkGfm, remarkMath, remarkSepararPreguntas(salida), remarkClavesTruco(salida)],
         rehypePlugins: [rehypePids(salida), rehypeKatex],
       },
     })
+    const preguntas = await compilarPreguntas(salida.preguntas)
     return {
       mdx: { compiledSource: mdx.compiledSource, frontmatter: mdx.frontmatter, scope: {} },
       indice: salida.indice,
-      errores: salida.errores,
+      preguntas: preguntas.preguntas,
+      trucos: salida.trucos,
+      errores: [...salida.errores, ...preguntas.errores],
       avisos: salida.avisos,
     }
   } finally {

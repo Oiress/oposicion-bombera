@@ -1,10 +1,12 @@
 import Link from 'next/link'
+import { ListChecks } from 'lucide-react'
 import { InsigniaTema } from '@/components/identidad/insignia-tema'
 import { LLAMA_EXTERIOR } from '@/components/identidad/llama'
 import { LlamaTema, type EstadoLlama } from '@/components/identidad/llama-tema'
 import { cn } from '@/lib/utils'
 import { temaHref } from '@/lib/oposiciones'
 import type { TemaResumen } from '@/lib/temario'
+import { esApto, formatoNota } from '@/lib/tests/nota'
 
 export type EstadoTema = 'disponible' | 'en_preparacion' | 'aprendido'
 
@@ -20,6 +22,8 @@ interface TemaFilaProps {
   estado: EstadoTema
   /** % leído (0–100), o null si no hay progreso o no hay sesión. */
   progreso: number | null
+  /** Test del tema (si lo tiene): enlace, nº de preguntas y mejor nota. */
+  test?: { href: string; preguntas: number; mejor: number | null } | null
 }
 
 function estadoLlama(estado: EstadoTema, progreso: number | null): EstadoLlama {
@@ -33,7 +37,7 @@ function estadoLlama(estado: EstadoTema, progreso: number | null): EstadoLlama {
  * «TEMA N», título, epígrafe con llamita y, a la derecha, la llama del tema
  * (hueca, medio llena o coloreada si está aprendido). Solo presentación.
  */
-export function TemaFila({ oposicion, tema, estado, progreso }: TemaFilaProps) {
+export function TemaFila({ oposicion, tema, estado, progreso, test }: TemaFilaProps) {
   const enlazable = estado !== 'en_preparacion'
   const llama = estadoLlama(estado, progreso)
   const etiqueta =
@@ -84,6 +88,22 @@ export function TemaFila({ oposicion, tema, estado, progreso }: TemaFilaProps) {
         </Link>
       ) : (
         <div className="flex items-start gap-3 py-3.5">{contenido}</div>
+      )}
+      {test && (
+        <p className="-mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 pb-3 text-[0.8125rem]">
+          <Link
+            href={test.href}
+            className="inline-flex items-center gap-1.5 rounded font-semibold text-acento-texto underline-offset-[3px] outline-none hover:underline focus-visible:ring-3 focus-visible:ring-ring"
+          >
+            <ListChecks className="size-4" aria-hidden="true" />
+            Test<span className="sr-only"> del tema {tema.numero}</span> · {test.preguntas} preguntas
+          </Link>
+          {test.mejor !== null && (
+            <span className={cn('font-semibold', esApto(test.mejor) ? 'text-exito' : 'text-muted-foreground')}>
+              Mejor nota {formatoNota(test.mejor)}
+            </span>
+          )}
+        </p>
       )}
     </li>
   )

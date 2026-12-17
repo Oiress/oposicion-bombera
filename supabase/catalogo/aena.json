@@ -2,7 +2,7 @@
   "formato": 1,
   "oposicion": {
     "slug": "aena",
-    "nombre": "Bombero/a de AENA",
+    "nombre": "Bombera de AENA",
     "organismo": "Aena S.M.E., S.A. — Servicio de Salvamento y Extinción de Incendios (SSEI)",
     "descripcion": "Técnico/a de Equipamiento y Salvamento (IC10). Programa de selección de 2026.",
     "orden": 3,
@@ -12,7 +12,7 @@
   "bloques": [
     {
       "slug": "curso-basico",
-      "titulo": "Curso Básico de Bomberos/as de Nuevo Ingreso",
+      "titulo": "Curso Básico de Bomberas de Nuevo Ingreso",
       "descripcion": "Prueba general: test teórico",
       "orden": 1,
       "temas": [

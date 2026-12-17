@@ -1,12 +1,12 @@
-# Oposición Bombero/a — Temario de estudio
+# Oposición Bombera — Temario de estudio
 
-Web de estudio para opositores a bombero/a. Al entrar se elige la oposición:
+Web de estudio para opositoras a bombera. Al entrar se elige la oposición:
 
 | Oposición | Estado |
 | --- | --- |
 | Consorcio (CEIS Murcia) | Disponible: es la única con temas |
 | Alicante (Consorcio Provincial de Bomberos) | En preparación |
-| AENA (bomberos de aeropuerto) | En preparación |
+| AENA (bomberas de aeropuerto) | En preparación |
 
 Cada oposición tiene su temario agrupado por bloques. Cada tema se lee en un visor con subrayados de colores, notas por párrafo, dibujo a mano alzada, resumen propio, progreso de lectura y el interruptor «aprendido».
 
@@ -68,7 +68,7 @@ Todas las `NEXT_PUBLIC_*` se fijan **al compilar** y acaban dentro del JavaScrip
 | `SUPABASE_SERVICE_ROLE_KEY` | **Solo** `.env.local` | Clave **secreta** (`sb_secret_…`) o la `service_role` antigua, para los scripts de datos. Se salta RLS: nunca en GitHub ni en el build |
 | `SUPABASE_DB_URL` | **Solo** `.env.local` | Scripts de datos (estado, migraciones, copia). Nunca en GitHub ni en el build |
 | `CUENTA_UNICA_EMAIL` | **Solo** `.env.local` | Correo de la cuenta única, para `configurar-cuenta-unica` |
-| `TEMAS_PRIVADOS_DIR`, `TEMAS_WEB_PRIVADO_DIR` | Opcional, `.env.local` | Carpetas privadas de los temas (por defecto, `temas-web-privado`), siempre fuera del repositorio |
+| `TEMAS_PRIVADOS_DIR`, `TEMAS_WEB_PRIVADO_DIR` | Opcional, `.env.local` | Carpetas privadas de los temas, siempre fuera del repositorio. Por defecto, `../temas-web-privado`, junto al repositorio; desde una copia de trabajo (git worktree) hay que definir `TEMAS_WEB_PRIVADO_DIR` |
 
 - **En GitHub**: *Settings → Secrets and variables → Actions → pestaña Variables → New repository variable*. Solo las cuatro `NEXT_PUBLIC_*` de la tabla (y `NEXT_PUBLIC_REGISTRO_ABIERTO` si algún día se abre el registro). Van como **variables** (no como secretos) porque son públicas por diseño: la clave es la **publicable**. No pongas nunca en GitHub, ni como variable ni como secreto, la clave secreta (`sb_secret_…` / `service_role`) ni la cadena de la base de datos: los flujos no las necesitan.
 - **En `.env.local`**: copia de `.env.example`; está ignorado por git.
@@ -109,10 +109,10 @@ La base de datos (`supabase/migrations`), el catálogo de temas (`supabase/catal
 1. **`.env.local`** con `NEXT_PUBLIC_SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY` (secreta), `SUPABASE_DB_URL` y `CUENTA_UNICA_EMAIL` (ver `.env.example`).
 2. **Copia de seguridad**: `scripts/copia-supabase.mts`. Queda en `temas-web-privado\copias\`, fuera del repositorio.
 3. **Estado** (solo lee): `scripts/estado-supabase.mts`.
-4. **Migraciones**: `scripts/aplicar-migraciones.mts` (simulación) y, si cuadra, con `--aplicar`. Aplica 0004 a 0008 y deja registradas 0001 y 0002.
+4. **Migraciones**: `scripts/aplicar-migraciones.mts` (simulación) y, si cuadra, con `--aplicar`. Aplica 0004 a 0010 y deja registradas 0001 y 0002.
 5. **Catálogo**: `scripts/cargar-catalogo.mts --simular` y luego sin `--simular`. Crea las tres oposiciones, sus bloques y temas, adopta las filas antiguas (conserva sus notas) y **oculta** las sobrantes (sin bloque y sin publicar: la web no las lista).
 6. **Cuenta única**: créala a mano en *Authentication → Users → Add user → Create new user*, con **Auto Confirm User**, y ejecuta `scripts/configurar-cuenta-unica.mts`, que pone su perfil como `premium` (el navegador no puede cambiar el rol).
-7. **Temas**: `scripts/subir-temas.mts --simular` (deja los JSON en `temas-web-privado\simulacion`) y luego sin `--simular` para compilarlos, subirlos al bucket privado y publicarlos.
+7. **Temas**: `scripts/subir-temas.mts --simular` (deja los JSON en `temas-web-privado\simulacion`) y luego sin `--simular` para compilarlos, subirlos al bucket privado y publicarlos. Cada tema sube en dos objetos: el tema sin preguntas y, aparte, su test. Cada `<Truco>` lleva su `clave` para que la usuaria pueda editar la mnemotecnia.
 8. **Auth**, en el panel:
    - *Authentication → Sign In / Providers*: desactiva **Allow new users to sign up** y **Anonymous sign-ins**.
    - *Authentication → URL Configuration*: ver [Auth: URLs de vuelta](#auth-urls-de-vuelta).
@@ -120,6 +120,20 @@ La base de datos (`supabase/migrations`), el catálogo de temas (`supabase/catal
 10. **Comprueba** que el flujo *Mantener Supabase despierto* pasa (lánzalo a mano la primera vez).
 
 Nunca escribas en el repositorio el correo ni la contraseña de la cuenta, ni la clave secreta.
+
+### Tests aparte (0009) y personalización (0010), sobre un Supabase que ya está en marcha
+
+Si el Supabase real ya tiene 0001 a 0008 y los temas subidos, el orden es **copia → 0009 y 0010 → web → subir-temas**:
+
+1. **Copia**: `scripts/copia-supabase.mts`.
+2. **Aplicar 0009 y 0010**: `scripts/estado-supabase.mts`, luego `scripts/aplicar-migraciones.mts` (simulación: debe proponer `0009_tests` y `0010_personalizacion`) y `scripts/aplicar-migraciones.mts --aplicar`.
+   - 0009 añade `temas.tests_storage_path` y `temas.num_preguntas`, la lectura de los tests en el almacén y la tabla `test_intentos`.
+   - 0010 añade las tablas `insertos`, `ediciones_truco`, `repaso_apartados` y `plan_estudio` y el bucket privado `material-personal` (ver [docs/temas-privados.md](docs/temas-privados.md#personalización-del-tema-0010)).
+   Hasta el paso 4 los temas siguen como estaban (con sus preguntas dentro, sin test y sin `clave` en los `<Truco>`).
+3. **Publicar la web nueva** (push a `master`): entiende los temas en formato 1 y 2, muestra «sin test» mientras `num_preguntas` valga 0 y no ofrece editar mnemotecnias que aún no tienen `clave`.
+4. **Subir los temas otra vez**: `scripts/subir-temas.mts --simular` (44 bien, 396 preguntas y 332 trucos con clave) y luego `scripts/subir-temas.mts`. Cada tema se sobrescribe sin preguntas (formato 2), con la `clave` en cada `<Truco>`, y su test queda en `<oposicion>/tests/<slug>.json`.
+
+**Ojo con la web publicada**: la web de la ronda 2 solo entiende temas en formato 1 y, tras el paso 4, mostraría «formato que esta versión de la web no entiende». Por eso la web nueva se publica antes (paso 3).
 
 ### Auth: URLs de vuelta
 
@@ -149,7 +163,7 @@ Todas son páginas estáticas; los datos se piden desde el navegador.
 
 ## Contenido de los temas
 
-Cada tema es un JSON en `temas-privados/<oposicion>/<slug>.json` con el MDX ya compilado por `serialize()` de next-mdx-remote 6 (con remark-gfm, remark-math y rehype-katex) y un índice. Cada bloque (párrafo, elemento de lista, título, cita, tabla) lleva un `data-pid` estable: es lo que enlaza subrayados, notas y progreso con el texto. Si un párrafo desaparece en una versión nueva del tema, sus anotaciones simplemente no se pintan.
+Cada tema es un JSON en `temas-privados/<oposicion>/<slug>.json` (formato 2) con el MDX ya compilado por `serialize()` de next-mdx-remote 6 (con remark-gfm, remark-math y rehype-katex), un índice y el número de preguntas de su test. **El tema no lleva preguntas**: al compilar, `subir-temas` saca todas las `<Pregunta>` del `.mdx` (y el encabezado «Ponte a prueba») y las guarda aparte, en `temas-privados/<oposicion>/tests/<slug>.json` (formato 1), con el enunciado, las cuatro opciones a–d (siempre en ese orden) y la explicación ya en HTML (fórmulas con KaTeX, sin HTML crudo de la fuente) y un `id` estable por pregunta (`<slug>:<10 hex>`). El test se lee con los mismos permisos que su tema. Los `.mdx` no cambian. Formatos y detalles en [docs/temas-privados.md](docs/temas-privados.md#tests). Cada bloque (párrafo, elemento de lista, título, cita, tabla) lleva un `data-pid` estable: es lo que enlaza subrayados, notas y progreso con el texto. Si un párrafo desaparece en una versión nueva del tema, sus anotaciones simplemente no se pintan.
 
 - Los componentes MDX propios de los temas (`<Truco>`, `<OjoExamen>`, `<Articulo>`…) se registran en un único sitio: `src/components/tema/componentes-extra.ts`.
 - Si un tema usa un componente que todavía no existe, el visor muestra el resto del tema con un aviso, en vez de romperse.
@@ -164,7 +178,7 @@ Cada tema es un JSON en `temas-privados/<oposicion>/<slug>.json` con el MDX ya c
 │   ├── pages.yml                 # Compila y publica en GitHub Pages
 │   └── mantener-supabase.yml     # Evita la pausa del plan gratuito
 ├── public/.nojekyll
-├── supabase/migrations/          # Esquema, RLS y almacén privado (0001–0008)
+├── supabase/migrations/          # Esquema, RLS, almacén privado, tests y personalización (0001–0010)
 ├── supabase/catalogo/            # Títulos oficiales de cada oposición (sin contenido)
 ├── scripts/                      # Copia, estado, migraciones, catálogo, cuenta única, subir temas
 ├── docs/                         # temas-privados.md, futuro-suscripciones.md

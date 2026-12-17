@@ -2,7 +2,7 @@
 
 import { useState } from 'react'
 import Link from 'next/link'
-import { ArrowLeft, ChevronLeft, ChevronRight, PenLine } from 'lucide-react'
+import { ArrowLeft, ChevronLeft, ChevronRight, Maximize2, FileText } from 'lucide-react'
 import { toast } from 'sonner'
 import { InsigniaTema } from '@/components/identidad/insignia-tema'
 import { LlamaTema } from '@/components/identidad/llama-tema'
@@ -10,6 +10,7 @@ import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
 import { errorDetail } from '@/lib/supabase/errors'
 import { temaHref } from '@/lib/oposiciones'
+import type { ModoVisor } from '@/lib/personalizacion/modo-visor'
 import { useViewerStore } from '@/store/viewer-store'
 import { saveAprendido } from './viewer-data'
 
@@ -31,6 +32,11 @@ interface ViewerHeaderProps {
   canAnnotate: boolean
   anterior?: TemaVecino | null
   siguiente?: TemaVecino | null
+  /** Modo de lectura (ver lib/personalizacion/modo-visor.ts). */
+  modo?: ModoVisor
+  onCambiarModo?: (modo: ModoVisor) => void
+  /** Clases de ancho del contenido (las mismas que la columna de lectura). */
+  ancho?: string
 }
 
 /**
@@ -47,14 +53,14 @@ export function ViewerHeader({
   canAnnotate,
   anterior,
   siguiente,
+  modo = 'pagina',
+  onCambiarModo,
+  ancho = 'max-w-[47rem]',
 }: ViewerHeaderProps) {
-  const drawingMode = useViewerStore((s) => s.drawingMode)
-  const setDrawingMode = useViewerStore((s) => s.setDrawingMode)
-
   return (
     <header>
       <div className="banda-marina">
-        <div className="mx-auto max-w-[47rem] px-4 pt-4 pb-6 sm:px-6 sm:pt-5 sm:pb-7">
+        <div className={cn('mx-auto px-4 pt-4 pb-6 sm:px-6 sm:pt-5 sm:pb-7', ancho)}>
           <Link
             href={`/${oposicion}/`}
             className="inline-flex items-center gap-1.5 rounded text-sm text-white/85 outline-none hover:text-white focus-visible:ring-3 focus-visible:ring-ambar/70"
@@ -76,25 +82,73 @@ export function ViewerHeader({
       </div>
       <div className="franja-peligro" aria-hidden="true" />
 
-      <div className="mx-auto max-w-[47rem] space-y-3 px-4 pt-5 sm:px-6">
-        {canAnnotate && (
-          <div className="flex flex-wrap items-center gap-2">
-            <AprendidoToggle temaId={temaId} />
-            <Button
-              variant={drawingMode ? 'default' : 'outline'}
-              size="sm"
-              onClick={() => setDrawingMode(!drawingMode)}
-              aria-pressed={drawingMode}
-              className="gap-1.5"
-            >
-              <PenLine className="h-4 w-4" aria-hidden="true" />
-              {drawingMode ? 'Salir modo dibujo' : 'Modo dibujo'}
-            </Button>
+      <div className={cn('mx-auto space-y-3 px-4 pt-5 pb-3 sm:px-6', ancho)}>
+        {(canAnnotate || onCambiarModo) && (
+          // @container: con la barra de secciones abierta y los dos paneles a
+          // 1024 px la columna se queda en ~184 px; los botones se encogen.
+          <div className="@container flex flex-wrap items-center gap-2">
+            {canAnnotate && <AprendidoToggle temaId={temaId} />}
+            {onCambiarModo && (
+              // En móvil no hay modo amplio: la pantalla ya se aprovecha entera.
+              <div
+                role="group"
+                aria-label="Modo de lectura"
+                className="ml-auto hidden items-center rounded-lg border border-border bg-card p-0.5 md:inline-flex"
+              >
+                <BotonModo
+                  activo={modo === 'pagina'}
+                  onClick={() => onCambiarModo('pagina')}
+                  icono={<FileText className="h-4 w-4" aria-hidden="true" />}
+                  title="Columna de lectura con el índice y el resumen a los lados"
+                >
+                  Modo página
+                </BotonModo>
+                <BotonModo
+                  activo={modo === 'amplio'}
+                  onClick={() => onCambiarModo('amplio')}
+                  icono={<Maximize2 className="h-4 w-4" aria-hidden="true" />}
+                  title="Texto a todo el ancho; índice y resumen plegados"
+                >
+                  Modo amplio
+                </BotonModo>
+              </div>
+            )}
           </div>
         )}
         <Vecinos oposicion={oposicion} anterior={anterior} siguiente={siguiente} />
       </div>
     </header>
+  )
+}
+
+function BotonModo({
+  activo,
+  onClick,
+  icono,
+  title,
+  children,
+}: {
+  activo: boolean
+  onClick: () => void
+  icono: React.ReactNode
+  title: string
+  children: React.ReactNode
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      aria-pressed={activo}
+      title={title}
+      className={cn(
+        'inline-flex h-7 items-center gap-1.5 rounded-md px-2.5 text-[0.8rem] font-medium outline-none transition-colors focus-visible:ring-3 focus-visible:ring-ring',
+        activo ? 'bg-marino text-white dark:bg-ambar dark:text-marino-profundo' : 'text-muted-foreground hover:bg-muted hover:text-foreground',
+      )}
+    >
+      {icono}
+      {/* En una columna muy estrecha, solo el icono (el nombre sigue para lectores de pantalla). */}
+      <span className="@max-[18rem]:sr-only">{children}</span>
+    </button>
   )
 }
 
@@ -233,7 +287,7 @@ function AprendidoToggle({ temaId, grande = false }: { temaId: number; grande?: 
       onClick={() => void toggle()}
       disabled={aprendido === null || saving}
       aria-pressed={aprendido === true}
-      className={cn('gap-1.5', aprendido && 'border-fuego')}
+      className={cn('h-auto min-h-7 max-w-full gap-1.5 py-1 text-left whitespace-normal', aprendido && 'border-fuego')}
       title={titulo}
     >
       <LlamaTema estado={aprendido ? 'aprendido' : 'pendiente'} className="size-4" />

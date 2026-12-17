@@ -13,7 +13,11 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog'
 
-export function DrawingToolbar() {
+/**
+ * Herramientas de dibujo. Va dentro de la barra «Añadir» del visor (que es la
+ * que queda fija), así que aquí no lleva posición propia.
+ */
+export function DrawingToolbar({ compacta = false }: { compacta?: boolean }) {
   const drawingMode = useViewerStore((s) => s.drawingMode)
   const setDrawingMode = useViewerStore((s) => s.setDrawingMode)
   const activeTool = useViewerStore((s) => s.activeTool)
@@ -41,7 +45,7 @@ export function DrawingToolbar() {
       <div
         role="toolbar"
         aria-label="Herramientas de dibujo"
-        className="sticky top-0 z-20 flex flex-wrap items-center gap-2 bg-background/95 backdrop-blur border-b px-4 py-2"
+        className="flex flex-wrap items-center justify-center gap-1.5 sm:gap-2"
       >
         {tools.map(({ id, label, icon: Icon }) => (
           <Button
@@ -51,12 +55,13 @@ export function DrawingToolbar() {
             onClick={() => setActiveTool(id)}
             aria-pressed={activeTool === id}
             className="gap-1.5"
+            aria-label={compacta ? label : undefined}
           >
-            <Icon className="h-3.5 w-3.5" />
-            {label}
+            <Icon className="h-3.5 w-3.5" aria-hidden="true" />
+            <span className={compacta ? 'sr-only sm:not-sr-only' : undefined}>{label}</span>
           </Button>
         ))}
-        <div className="w-px h-5 bg-border mx-1" />
+        <div className="w-px h-5 bg-border mx-0.5" aria-hidden="true" />
         <Button
           variant="outline"
           size="sm"
@@ -64,17 +69,17 @@ export function DrawingToolbar() {
           disabled={!strokesLoaded || !hasStrokes}
           className="gap-1.5 text-destructive hover:text-destructive"
         >
-          <Trash2 className="h-3.5 w-3.5" />
-          Limpiar dibujo
+          <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+          <span className={compacta ? 'sr-only sm:not-sr-only' : undefined}>Limpiar dibujo</span>
         </Button>
         <Button
           variant="ghost"
           size="sm"
           onClick={() => setDrawingMode(false)}
-          className="gap-1.5 ml-auto"
+          className="gap-1.5"
         >
-          <X className="h-3.5 w-3.5" />
-          Salir del modo dibujo
+          <X className="h-3.5 w-3.5" aria-hidden="true" />
+          {compacta ? 'Salir' : 'Salir del modo dibujo'}
         </Button>
       </div>
 

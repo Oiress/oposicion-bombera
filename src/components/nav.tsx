@@ -2,17 +2,20 @@
 
 import { useState } from 'react'
 import Link from 'next/link'
-import { useRouter } from 'next/navigation'
+import { usePathname, useRouter } from 'next/navigation'
 import { toast } from 'sonner'
 import { cn } from '@/lib/utils'
 import { useSession } from '@/lib/auth/session'
+import { isOposicionSlug } from '@/lib/oposiciones'
+import { seccionActiva } from '@/lib/secciones'
 import { signOut } from '@/lib/auth/sign-out'
 import { REGISTRO_ABIERTO } from '@/lib/site'
 import { Emblema } from './identidad/emblema'
+import { BotonMenuSecciones } from './navegacion/boton-menu'
 import { ThemeToggle } from './theme-toggle'
 import { Button, buttonVariants } from './ui/button'
 
-/** En móvil, botones algo más estrechos para que la barra quepa a 360 px. */
+/** En móvil, botones algo más estrechos para que la barra quepa a 320 px. */
 const NAV_ITEM_PADDING = 'px-2 sm:px-2.5'
 
 /** Botones claros sobre la barra marino profundo. */
@@ -48,6 +51,8 @@ export function Nav() {
     // el visor (--nav-height).
     <header className="sticky top-0 z-50 w-full bg-marino-profundo text-white">
       <div className="container mx-auto flex h-14 items-center justify-between gap-2 px-3 sm:px-4">
+        {/* Menú de secciones (móvil y tableta, solo dentro de una oposición). */}
+        <BotonMenuSecciones className={cn(NAV_ITEM, '-ml-1')} />
         <Link
           href="/"
           className="flex shrink-0 items-center gap-2 rounded-md whitespace-nowrap outline-none focus-visible:ring-3 focus-visible:ring-ambar/70"
@@ -56,19 +61,17 @@ export function Nav() {
           <Emblema className="h-9 w-8" />
           {/* En móvil solo el emblema: el nombre del enlace lo da aria-label. */}
           <span className="hidden font-heading text-[1.0625rem] leading-none font-black tracking-[0.01em] uppercase min-[26rem]:inline">
-            Bombero/a
-            <span className="hidden font-sans text-sm font-normal tracking-normal text-melocoton normal-case md:inline">
-              {' '}
-              · Temario
-            </span>
+            Bombera
+            <SeccionActual />
           </span>
         </Link>
 
-        <nav className="flex items-center gap-1 sm:gap-2" aria-label="Navegación principal">
-          {/* Por debajo de 360 px no cabe todo: «Oposiciones» lleva al mismo
-              sitio que el emblema, así que es lo primero que se oculta y
-              «Salir» sigue a la vista. */}
-          <Link href="/" className={cn(NAV_ITEM, 'hidden min-[22.5rem]:inline-flex')}>
+        <nav className="ml-auto flex items-center gap-1 sm:gap-2" aria-label="Navegación principal">
+          {/* Por debajo de 375 px no cabe todo (dentro de una oposición está
+              también el botón de menú): «Oposiciones» lleva al mismo sitio que
+              el emblema, así que es lo primero que se oculta y «Salir» sigue a
+              la vista. Las secciones (Temario, Tests…) van en la barra lateral. */}
+          <Link href="/" className={cn(NAV_ITEM, 'hidden min-[23.4375rem]:inline-flex')}>
             Oposiciones
           </Link>
 
@@ -123,5 +126,22 @@ export function Nav() {
       </div>
       <div className="franja-peligro" aria-hidden="true" />
     </header>
+  )
+}
+
+/**
+ * «· Sección» junto a la marca: la sección de la oposición en la que se está
+ * (el visor de un tema cuenta como Temario). Fuera de una oposición, nada.
+ */
+function SeccionActual() {
+  const pathname = usePathname() ?? '/'
+  const slug = pathname.split('/')[1]
+  const seccion = isOposicionSlug(slug) ? seccionActiva(pathname, slug) : null
+  if (!seccion) return null
+  return (
+    <span className="hidden font-sans text-sm font-normal tracking-normal text-melocoton normal-case md:inline">
+      {' '}
+      · {seccion.etiqueta}
+    </span>
   )
 }

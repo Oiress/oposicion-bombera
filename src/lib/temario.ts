@@ -21,6 +21,8 @@ export type TemaResumen = Pick<
   | 'preview_for_free'
   | 'storage_path'
   | 'content_updated_at'
+  | 'tests_storage_path'
+  | 'num_preguntas'
 >
 
 export interface BloqueConTemas extends Pick<Bloque, 'id' | 'slug' | 'titulo' | 'descripcion' | 'orden'> {
@@ -36,6 +38,35 @@ export interface Temario {
 
 const TEMA_COLUMNS =
   'id, oposicion_id, bloque_id, numero, slug, titulo, titulo_oficial, published, preview_for_free, storage_path, content_updated_at'
+/** Columnas del test de cada tema (migración 0009). */
+const TEMA_TEST_COLUMNS = 'tests_storage_path, num_preguntas'
+
+/** ¿Tiene ya test para hacer? */
+export function temaConTest(tema: Pick<TemaResumen, 'published' | 'tests_storage_path' | 'num_preguntas'>): boolean {
+  return tema.published && !!tema.tests_storage_path && tema.num_preguntas > 0
+}
+
+/**
+ * Temas de una oposición con las columnas del test. Si la base de datos aún no
+ * tiene esas columnas (42703: la migración 0009 no está aplicada), el temario
+ * se lee igual, sin tests.
+ */
+async function fetchTemas(oposicionId: string): Promise<TemaResumen[]> {
+  const supabase = getSupabase()
+  if (!supabase) throw new DataError('La web no está conectada a la base de datos.', 'unavailable')
+  const conTests = await supabase
+    .from('temas')
+    .select(`${TEMA_COLUMNS}, ${TEMA_TEST_COLUMNS}`)
+    .eq('oposicion_id', oposicionId)
+    .order('numero', { ascending: true })
+  if (!conTests.error || (conTests.error as { code?: string }).code !== '42703') {
+    return (unwrap(conTests) ?? []).map((t) => ({ ...t, num_preguntas: Number(t.num_preguntas ?? 0) }))
+  }
+  const sinTests = unwrap(
+    await supabase.from('temas').select(TEMA_COLUMNS).eq('oposicion_id', oposicionId).order('numero', { ascending: true }),
+  )
+  return (sinTests ?? []).map((t) => ({ ...t, tests_storage_path: null, num_preguntas: 0 }))
+}
 
 /** ¿Tiene ya contenido para leer? */
 export function temaDisponible(tema: Pick<Tema, 'published' | 'storage_path'>): boolean {
@@ -55,20 +86,15 @@ export async function fetchTemario(slug: string): Promise<Temario | null> {
   )
   if (!oposicion) return null
 
-  const [bloquesResult, temasResult] = await Promise.all([
+  const [bloquesResult, temas] = await Promise.all([
     supabase
       .from('bloques')
       .select('id, slug, titulo, descripcion, orden')
       .eq('oposicion_id', oposicion.id)
       .order('orden', { ascending: true }),
-    supabase
-      .from('temas')
-      .select(TEMA_COLUMNS)
-      .eq('oposicion_id', oposicion.id)
-      .order('numero', { ascending: true }),
+    fetchTemas(oposicion.id),
   ])
   const bloques = unwrap(bloquesResult) ?? []
-  const temas = (unwrap(temasResult) ?? []) as TemaResumen[]
 
   // Los temas sin bloque (o con un bloque que no es de esta oposición) no son
   // parte del temario: son los temas antiguos que cargar-catalogo oculta

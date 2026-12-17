@@ -1,6 +1,7 @@
 'use client'
 
 import 'katex/dist/katex.min.css'
+import './visor.css'
 
 import { useEffect, useState } from 'react'
 import Link from 'next/link'
@@ -14,9 +15,12 @@ import { IDENTIDAD } from '@/components/oposiciones/identidad'
 import { getOposicion, temaHref, type OposicionSlug } from '@/lib/oposiciones'
 import { temaSlugSchema } from '@/lib/schemas'
 import { toDataError } from '@/lib/supabase/errors'
-import { temaDisponible, type TemaResumen, type Temario } from '@/lib/temario'
+import { temaConTest, temaDisponible, type TemaResumen, type Temario } from '@/lib/temario'
+import { LlamadaTest } from '@/components/tests/llamada-test'
 import { useTemario } from '@/lib/use-temario'
 import { cn } from '@/lib/utils'
+import { useModoVisor } from '@/lib/personalizacion/modo-visor'
+import { BarraAnadir } from './barra-anadir'
 import { SidebarSummary } from './sidebar-summary'
 import { SidebarToc } from './sidebar-toc'
 import { downloadTemaContent, type TemaContent } from './tema-content'
@@ -97,6 +101,7 @@ export function TemaPage({ oposicion }: { oposicion: OposicionSlug }) {
   const info = getOposicion(oposicion)
   const session = useSession()
   const [reload, setReload] = useState(0)
+  const [modo, setModo] = useModoVisor()
   const temarioState = useTemario(oposicion, reload)
 
   const temario = temarioState.status === 'ready' ? temarioState.temario : null
@@ -195,15 +200,23 @@ export function TemaPage({ oposicion }: { oposicion: OposicionSlug }) {
   const userRole = role ?? 'free'
   const bloque = bloqueDe(temario, tema)
   const kicker = [IDENTIDAD[oposicion].corto, bloque?.titulo].filter(Boolean).join(' · ')
+  // Formato 2: el tema va sin preguntas y su test está en el apartado Tests.
+  const preguntasTest = content.content.formato === 2 ? (content.content.preguntas ?? tema.num_preguntas) : 0
+
+  // Modo amplio (solo desde md): la columna aprovecha el ancho del visor, que
+  // puede ser más estrecho que la ventana (barra lateral de secciones).
+  const amplio = modo === 'amplio'
+  const ancho = amplio ? 'max-w-[47rem] md:max-w-[88rem]' : 'max-w-[47rem]'
 
   return (
     <div
       data-oposicion={oposicion}
-      className="relative flex h-[calc(100vh-var(--nav-height,4rem))] overflow-hidden"
+      data-modo={modo}
+      className="visor-tema relative flex h-[calc(100vh-var(--nav-height,4rem))] overflow-hidden"
     >
-      <SidebarToc canAnnotate />
+      <SidebarToc temaId={tema.id} canAnnotate amplio={amplio} />
 
-      <div className="flex-1 overflow-y-auto" id={SCROLL_CONTAINER_ID}>
+      <div className="min-w-0 flex-1 overflow-y-auto" id={SCROLL_CONTAINER_ID}>
         <ViewerHeader
           key={tema.id}
           oposicion={oposicion}
@@ -215,8 +228,12 @@ export function TemaPage({ oposicion }: { oposicion: OposicionSlug }) {
           canAnnotate
           anterior={anterior}
           siguiente={siguiente}
+          modo={modo}
+          onCambiarModo={setModo}
+          ancho={ancho}
         />
-        <div className="mx-auto max-w-[47rem] px-3 pt-6 pb-16 sm:px-5">
+        <BarraAnadir variante="escritorio" amplio={amplio} ancho={ancho} />
+        <div className={cn('mx-auto px-3 pt-6 pb-28 sm:px-5 md:pb-16', ancho, amplio && 'md:px-8 lg:px-12')}>
           <TemaViewer
             slug={tema.slug}
             temaId={tema.id}
@@ -225,11 +242,15 @@ export function TemaPage({ oposicion }: { oposicion: OposicionSlug }) {
             userRole={userRole}
             canAnnotate
           />
+          {preguntasTest > 0 && temaConTest(tema) && (
+            <LlamadaTest oposicion={oposicion} temaSlug={tema.slug} preguntas={preguntasTest} />
+          )}
           <FinDeTema key={tema.id} oposicion={oposicion} temaId={tema.id} anterior={anterior} siguiente={siguiente} />
         </div>
       </div>
 
-      <SidebarSummary key={tema.id} temaId={tema.id} canAnnotate isAuthenticated />
+      <SidebarSummary key={tema.id} temaId={tema.id} canAnnotate isAuthenticated amplio={amplio} />
+      <BarraAnadir variante="movil" />
     </div>
   )
 }

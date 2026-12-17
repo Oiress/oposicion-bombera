@@ -16,19 +16,23 @@
 //          las notas, resúmenes y progreso que ya colgaban de ellas;
 //     y actualiza bloque, número, slug, títulos y orden. Si no la encuentra,
 //     la crea sin publicar. NUNCA toca published, preview_for_free,
-//     storage_path ni content_updated_at de los temas del catálogo.
+//     storage_path, tests_storage_path, num_preguntas ni content_updated_at
+//     de los temas del catálogo (los pone subir-temas).
 //   - "Sobrantes": filas de la oposición que no corresponden a ningún tema del
 //     catálogo. Se listan y se ocultan (published = false y sin bloque, así la
 //     web no las muestra), pero NO se borran.
 //   - Con --retirar-sobrantes: muestra qué filas se borrarían y cuántas notas,
-//     resúmenes, dibujos y progresos arrastrarían (se borran en cascada), pide
-//     confirmación escribiendo BORRAR y solo entonces las borra.
+//     resúmenes, dibujos, progresos, tests hechos, añadidos, mnemotecnias
+//     editadas, apartados del taller y elementos del planificador arrastrarían
+//     (se borran en cascada), pide confirmación escribiendo BORRAR y solo
+//     entonces las borra, junto con sus objetos del almacén: el tema, su test
+//     y las imágenes de los añadidos (bucket material-personal).
 
 import readline from 'node:readline/promises'
 import { leerCatalogo, oposicionesConCatalogo, ordenDe } from './lib/catalogo.mjs'
 import type { Catalogo } from './lib/catalogo.mjs'
 import { fallar, leerArgumentos } from './lib/entorno.mjs'
-import { BUCKET, clienteServicio } from './lib/supabase-servicio.mjs'
+import { BUCKET, BUCKET_PERSONAL, clienteServicio } from './lib/supabase-servicio.mjs'
 
 type FilaTema = {
   id: number
@@ -203,15 +207,34 @@ async function retirar(sobrantes: FilaTema[]) {
     for (const f of filas) m.set(f.tema_id, (m.get(f.tema_id) ?? 0) + 1)
     cuentas[tabla] = m
   }
+  // test_intentos existe desde la 0009 y las tablas de personalización desde
+  // la 0010: si aún no están aplicadas, no hay nada que contar.
+  for (const tabla of ['test_intentos', 'insertos', 'ediciones_truco', 'repaso_apartados', 'plan_estudio']) {
+    const r = await cliente.from(tabla).select('tema_id').in('tema_id', ids)
+    const m = new Map<number, number>()
+    for (const f of (r.error ? [] : r.data ?? []) as { tema_id: number }[]) m.set(f.tema_id, (m.get(f.tema_id) ?? 0) + 1)
+    cuentas[tabla] = m
+  }
+  // Imágenes de los añadidos: la cascada borra las filas, no los ficheros.
+  const conImagen = await cliente.from('insertos').select('imagen_path').in('tema_id', ids).not('imagen_path', 'is', null)
+  const imagenes = (conImagen.error ? [] : conImagen.data ?? []).map((f) => (f as { imagen_path: string }).imagen_path)
+  const conTest = await cliente.from('temas').select('tests_storage_path').in('id', ids).not('tests_storage_path', 'is', null)
+  const objetosTest = (conTest.error ? [] : conTest.data ?? []).map((f) => (f as { tests_storage_path: string }).tests_storage_path)
   let total = 0
   for (const f of sobrantes) {
     const n = (t: string) => cuentas[t].get(f.id) ?? 0
-    total += n('annotations') + n('summaries') + n('drawings') + n('progress')
-    console.log(`    - id ${f.id} ${f.slug}: ${n('annotations')} notas/subrayados, ${n('summaries')} resúmenes, ${n('drawings')} dibujos, ${n('progress')} progresos`)
+    total += Object.keys(cuentas).reduce((s, t) => s + n(t), 0)
+    console.log(
+      `    - id ${f.id} ${f.slug}: ${n('annotations')} notas/subrayados, ${n('summaries')} resúmenes, ${n('drawings')} dibujos, ` +
+        `${n('progress')} progresos, ${n('test_intentos')} tests hechos, ${n('insertos')} añadidos, ` +
+        `${n('ediciones_truco')} mnemotecnias editadas, ${n('repaso_apartados')} apartados del taller, ${n('plan_estudio')} en el planificador`,
+    )
   }
   console.log(`  En total: ${sobrantes.length} temas y ${total} filas de datos de estudio.`)
   const conObjeto = sobrantes.filter((f) => f.storage_path)
-  if (conObjeto.length) console.log(`  También se borrarán ${conObjeto.length} objetos del almacén.`)
+  const objetos = [...conObjeto.map((f) => f.storage_path!), ...objetosTest]
+  if (objetos.length) console.log(`  También se borrarán ${objetos.length} objetos del almacén (temas y tests).`)
+  if (imagenes.length) console.log(`  Y ${imagenes.length} imágenes de los añadidos de las usuarias (${BUCKET_PERSONAL}).`)
 
   if (!process.stdin.isTTY) fallar('  Hace falta confirmarlo en una terminal interactiva. No se ha borrado nada.')
   const rl = readline.createInterface({ input: process.stdin, output: process.stdout })
@@ -222,9 +245,13 @@ async function retirar(sobrantes: FilaTema[]) {
     return
   }
   comprobar(await cliente.from('temas').delete().in('id', ids).select('id'), 'borrar sobrantes')
-  if (conObjeto.length) {
-    const r = await cliente.storage.from(BUCKET).remove(conObjeto.map((f) => f.storage_path!))
+  if (objetos.length) {
+    const r = await cliente.storage.from(BUCKET).remove(objetos)
     if (r.error) console.log(`  Aviso: no se pudieron borrar los objetos del almacén: ${r.error.message}`)
+  }
+  for (let i = 0; i < imagenes.length; i += 500) {
+    const r = await cliente.storage.from(BUCKET_PERSONAL).remove(imagenes.slice(i, i + 500))
+    if (r.error) console.log(`  Aviso: no se pudieron borrar imágenes de los añadidos: ${r.error.message}`)
   }
   console.log(`  Borrados ${ids.length} temas.`)
 }

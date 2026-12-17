@@ -11,6 +11,8 @@ import { VIEWER_LIMITS } from '@/lib/schemas'
 import { useTemaVisit, useViewerStore } from '@/store/viewer-store'
 import { errorDetail } from '@/lib/supabase/errors'
 import { registerUnloadSave, UNLOAD_PRIORITY } from './unload-saver'
+import { usePersonalizacion } from './personalizacion-store'
+import { PanelSuperpuesto } from './sidebar-toc'
 import { fetchSummary, saveSummary, summarySave } from './viewer-data'
 
 const MAX_LENGTH = VIEWER_LIMITS.summaryMaxChars
@@ -34,6 +36,8 @@ interface SidebarSummaryProps {
    * en el store.
    */
   isAuthenticated?: boolean
+  /** Modo amplio: en escritorio el resumen va plegado y se abre encima del texto. */
+  amplio?: boolean
 }
 
 interface PendingSummary {
@@ -41,7 +45,9 @@ interface PendingSummary {
   content: string
 }
 
-export function SidebarSummary({ temaId, canAnnotate, isAuthenticated }: SidebarSummaryProps) {
+export function SidebarSummary({ temaId, canAnnotate, isAuthenticated, amplio = false }: SidebarSummaryProps) {
+  const panelAbierto = usePersonalizacion((s) => s.panel === 'resumen')
+  const setPanel = usePersonalizacion((s) => s.setPanel)
   const [open, setOpen] = useLocalStorage('sidebar-right', true)
   const [status, setStatus] = useState<SaveStatus>('idle')
   const [statusDetail, setStatusDetail] = useState<string | null>(null)
@@ -163,7 +169,7 @@ export function SidebarSummary({ temaId, canAnnotate, isAuthenticated }: Sidebar
       <div className="md:hidden">
         <Sheet>
           <SheetTrigger
-            className="fixed bottom-4 right-4 z-30 inline-flex items-center gap-1.5 rounded-md border bg-background px-3 py-2 text-sm shadow-md hover:bg-muted"
+            className="fixed bottom-[4.75rem] right-3 z-30 inline-flex items-center gap-1.5 rounded-md border bg-background px-3 py-2 text-sm shadow-md hover:bg-muted"
             aria-label="Abrir mi resumen"
           >
             <NotebookPen className="h-4 w-4" aria-hidden="true" />
@@ -176,25 +182,39 @@ export function SidebarSummary({ temaId, canAnnotate, isAuthenticated }: Sidebar
         </Sheet>
       </div>
 
-      {/* Escritorio */}
-      <aside
-        aria-label="Mi resumen"
-        className={`hidden md:flex flex-col flex-shrink-0 border-l bg-background transition-all duration-200 overflow-hidden ${
-          open ? 'w-[320px]' : 'w-0'
-        }`}
-      >
-        {open && panel}
-      </aside>
-      <button
-        type="button"
-        onClick={() => setOpen(!open)}
-        className="hidden md:block absolute top-1/2 -translate-y-1/2 z-30 bg-background border border-r-0 rounded-l-md p-1 shadow-sm hover:bg-muted transition-colors"
-        style={{ right: open ? '320px' : '0px' }}
-        aria-label={open ? 'Cerrar resumen' : 'Abrir resumen'}
-        aria-expanded={open}
-      >
-        {open ? <ChevronRight className="h-3 w-3" /> : <ChevronLeft className="h-3 w-3" />}
-      </button>
+      {amplio ? (
+        <PanelSuperpuesto
+          lado="derecha"
+          titulo="Mi resumen"
+          abierto={panelAbierto}
+          onCerrar={() => setPanel(null)}
+          ancho={380}
+        >
+          {panel}
+        </PanelSuperpuesto>
+      ) : (
+        <>
+          {/* Escritorio */}
+          <aside
+            aria-label="Mi resumen"
+            className={`hidden md:flex flex-col flex-shrink-0 border-l bg-background transition-all duration-200 overflow-hidden ${
+              open ? 'w-[320px]' : 'w-0'
+            }`}
+          >
+            {open && panel}
+          </aside>
+          <button
+            type="button"
+            onClick={() => setOpen(!open)}
+            className="hidden md:block absolute top-1/2 -translate-y-1/2 z-30 bg-background border border-r-0 rounded-l-md p-1 shadow-sm hover:bg-muted transition-colors"
+            style={{ right: open ? '320px' : '0px' }}
+            aria-label={open ? 'Cerrar resumen' : 'Abrir resumen'}
+            aria-expanded={open}
+          >
+            {open ? <ChevronRight className="h-3 w-3" /> : <ChevronLeft className="h-3 w-3" />}
+          </button>
+        </>
+      )}
     </>
   )
 }

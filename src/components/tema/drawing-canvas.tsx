@@ -1,6 +1,6 @@
 'use client'
 
-import { useRef, useEffect, useCallback } from 'react'
+import { useRef, useEffect, useCallback, useState } from 'react'
 import { useTheme } from 'next-themes'
 import { useDebouncedCallback } from 'use-debounce'
 import { toast } from 'sonner'
@@ -10,6 +10,15 @@ import type { Stroke } from '@/types/database'
 import { errorDetail } from '@/lib/supabase/errors'
 import { byteLength, registerUnloadSave, UNLOAD_PRIORITY } from './unload-saver'
 import { drawingSave, fetchStrokes, saveStrokes } from './viewer-data'
+import { getScrollContainer } from './progress-tracker'
+import { useModoVisor } from '@/lib/personalizacion/modo-visor'
+import {
+  anclarTrazo,
+  colocarTrazos,
+  esAntiguo,
+  type Caja,
+  type TrazoColocado,
+} from './dibujo-anclado'
 
 interface DrawingCanvasProps {
   temaId: number
@@ -167,9 +176,37 @@ interface PendingDrawing {
 
 type Point = { x: number; y: number }
 
+// ── Lienzo en teselas ─────────────────────────────────────────────────────────
+//
+// Un único canvas del alto del tema superaba el máximo de los navegadores
+// (65 535 px por lado en Chrome; ~16,7 Mpx de área en Safari de iPhone/iPad) y
+// tapaba el texto con blanco. Ahora el dibujo se pinta en teselas de alto fijo
+// y SOLO las que están en pantalla (más una por arriba y otra por abajo); las
+// demás se liberan. Así ningún canvas pasa de TESELA × ancho × densidad².
+
+/** Alto de cada tesela, en px CSS. */
+const TESELA = 512
+/** Densidad máxima de las teselas (más no se nota y gasta memoria). */
+const DENSIDAD_MAX = 2
+/** Área máxima de una tesela en píxeles reales (muy por debajo del límite de Safari). */
+const AREA_MAX = 8_000_000
+
+function pintarTrazo(ctx: CanvasRenderingContext2D, t: TrazoColocado, dark: boolean) {
+  const pts = t.puntos
+  if (pts.length < 2) return
+  ctx.save()
+  applyToolStyle(ctx, t.trazo.tool, t.trazo.color, t.trazo.width, dark)
+  ctx.beginPath()
+  ctx.moveTo(pts[0].x, pts[0].y)
+  for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i].x, pts[i].y)
+  ctx.stroke()
+  ctx.restore()
+}
+
 export function DrawingCanvas({ temaId, canAnnotate }: DrawingCanvasProps) {
-  const canvasRef = useRef<HTMLCanvasElement>(null)
+  /** Capa del tamaño del tema; dentro van las teselas (sin hijos de React). */
   const containerRef = useRef<HTMLDivElement>(null)
+  const teselasRef = useRef<HTMLDivElement>(null)
   const isDrawing = useRef(false)
   const currentPoints = useRef<Point[]>([])
   /** Lo que el usuario ha cambiado en esta visita y aún no se ha enviado. */
@@ -185,56 +222,254 @@ export function DrawingCanvas({ temaId, canAnnotate }: DrawingCanvasProps) {
   const loadStrokes = useViewerStore((s) => s.loadStrokes)
   const setStrokes = useViewerStore((s) => s.setStrokes)
 
+  const [modo, setModo] = useModoVisor()
+  const amplio = modo === 'amplio'
+
   const { resolvedTheme } = useTheme()
   const dark = resolvedTheme === 'dark'
 
   const strokesRef = useRef(strokes)
   const darkRef = useRef(dark)
+  const amplioRef = useRef(amplio)
+  const drawingModeRef = useRef(drawingMode)
   useEffect(() => {
     strokesRef.current = strokes
     darkRef.current = dark
-  }, [strokes, dark])
+    amplioRef.current = amplio
+    drawingModeRef.current = drawingMode
+  }, [strokes, dark, amplio, drawingMode])
+
+  /** Trazos colocados según la maqueta actual (null = hay que recalcularlos). */
+  const colocadosRef = useRef<TrazoColocado[] | null>(null)
+  /** Teselas vivas: índice → canvas. */
+  const teselas = useRef(new Map<number, HTMLCanvasElement>())
+  /** Trazos antiguos (sin ancla) que no se muestran en modo amplio. */
+  const [antiguosOcultos, setAntiguosOcultos] = useState(0)
 
   // Cada visita empieza con el estado limpio (y se limpia al salir).
   useTemaVisit(temaId)
 
-  const repaint = useCallback(() => {
-    const canvas = canvasRef.current
-    const ctx = canvas?.getContext('2d')
-    if (!canvas || !ctx) return
-    ctx.clearRect(0, 0, canvas.width, canvas.height)
-    for (const stroke of strokesRef.current) {
-      if (stroke.points.length < 2) continue
-      ctx.save()
-      applyToolStyle(ctx, stroke.tool, stroke.color, stroke.width, darkRef.current)
-      ctx.beginPath()
-      ctx.moveTo(stroke.points[0].x, stroke.points[0].y)
-      for (const pt of stroke.points.slice(1)) ctx.lineTo(pt.x, pt.y)
-      ctx.stroke()
-      ctx.restore()
+  /** Bloques del tema: por data-pid, su caja respecto a la capa del dibujo. */
+  const cajaDe = useCallback((): ((pid: string) => Caja | null) => {
+    const capa = containerRef.current
+    const raiz = capa?.parentElement
+    if (!capa || !raiz) return () => null
+    const base = capa.getBoundingClientRect()
+    const cache = new Map<string, Caja | null>()
+    return (pid: string) => {
+      if (cache.has(pid)) return cache.get(pid) ?? null
+      const el = raiz.querySelector<HTMLElement>(`article [data-pid="${CSS.escape(pid)}"]`)
+      let caja: Caja | null = null
+      if (el && !el.closest('[hidden]')) {
+        const r = el.getBoundingClientRect()
+        if (r.width > 0 || r.height > 0) caja = { x: r.left - base.left, y: r.top - base.top, w: r.width, h: r.height }
+      }
+      cache.set(pid, caja)
+      return caja
     }
   }, [])
 
-  // Ajusta el tamaño del canvas al contenedor
-  useEffect(() => {
-    const container = containerRef.current
-    const canvas = canvasRef.current
-    if (!container || !canvas) return
+  /** Bloque (hoja) en el que cae un punto de la capa, o el más cercano en vertical. */
+  const bloqueEn = useCallback((p: Point): { pid: string; caja: Caja } | null => {
+    const capa = containerRef.current
+    const raiz = capa?.parentElement
+    if (!capa || !raiz) return null
+    const base = capa.getBoundingClientRect()
+    let mejor: { pid: string; caja: Caja } | null = null
+    let distancia = Infinity
+    for (const el of raiz.querySelectorAll<HTMLElement>('article [data-pid]')) {
+      if (el.querySelector('[data-pid]') || el.closest('[hidden]')) continue
+      const pid = el.dataset.pid
+      if (!pid) continue
+      const r = el.getBoundingClientRect()
+      const caja = { x: r.left - base.left, y: r.top - base.top, w: r.width, h: r.height }
+      if (caja.w === 0 && caja.h === 0) continue
+      const dy = p.y < caja.y ? caja.y - p.y : p.y > caja.y + caja.h ? p.y - caja.y - caja.h : 0
+      const dx = p.x < caja.x ? caja.x - p.x : p.x > caja.x + caja.w ? p.x - caja.x - caja.w : 0
+      const d = dy * 4 + dx
+      if (d < distancia) {
+        distancia = d
+        mejor = { pid, caja }
+        if (d === 0) break
+      }
+    }
+    return mejor
+  }, [])
 
-    const observer = new ResizeObserver(() => {
-      const { width, height } = container.getBoundingClientRect()
-      canvas.width = Math.round(width)
-      canvas.height = Math.round(height)
-      repaint()
-    })
-    observer.observe(container)
-    return () => observer.disconnect()
+  const colocados = useCallback((): TrazoColocado[] => {
+    if (!colocadosRef.current) {
+      const { colocados: lista, antiguosOcultos: ocultos } = colocarTrazos(strokesRef.current, cajaDe(), {
+        antiguosVisibles: !amplioRef.current,
+      })
+      colocadosRef.current = lista
+      setAntiguosOcultos(ocultos)
+    }
+    return colocadosRef.current
+  }, [cajaDe])
+
+  const pintarTesela = useCallback(
+    (indice: number, canvas: HTMLCanvasElement, ancho: number, altoTotal: number) => {
+      const top = indice * TESELA
+      const alto = Math.max(1, Math.min(TESELA, altoTotal - top))
+      let densidad = Math.min(window.devicePixelRatio || 1, DENSIDAD_MAX)
+      if (ancho * alto * densidad * densidad > AREA_MAX) densidad = Math.sqrt(AREA_MAX / (ancho * alto))
+      const w = Math.max(1, Math.round(ancho * densidad))
+      const h = Math.max(1, Math.round(alto * densidad))
+      if (canvas.width !== w) canvas.width = w
+      if (canvas.height !== h) canvas.height = h
+      canvas.style.top = `${top}px`
+      canvas.style.width = `${ancho}px`
+      canvas.style.height = `${alto}px`
+      const ctx = canvas.getContext('2d')
+      if (!ctx) return
+      ctx.setTransform(1, 0, 0, 1, 0, 0)
+      ctx.clearRect(0, 0, w, h)
+      ctx.setTransform(densidad, 0, 0, densidad, 0, -top * densidad)
+      const abajo = top + alto
+      for (const t of colocados()) {
+        if (t.caja.maxY < top || t.caja.minY > abajo) continue
+        pintarTrazo(ctx, t, darkRef.current)
+      }
+    },
+    [colocados],
+  )
+
+  const liberar = useCallback((indice: number) => {
+    const canvas = teselas.current.get(indice)
+    if (!canvas) return
+    // width = 0 libera la memoria del canvas ya (sin esperar al recolector).
+    canvas.width = 0
+    canvas.height = 0
+    canvas.remove()
+    teselas.current.delete(indice)
+  }, [])
+
+  /**
+   * Pone las teselas que se ven (y una más por cada lado) y quita las demás.
+   * `repintar` vuelve a pintar también las que ya estaban.
+   */
+  const actualizar = useCallback(
+    (repintar: boolean) => {
+      const capa = containerRef.current
+      const caja = teselasRef.current
+      if (!capa || !caja) return
+      const dibujando = drawingModeRef.current
+      const lista = colocados()
+      const hayAlgo = dibujando || lista.length > 0
+      // Fuera del modo dibujo solo hacen falta las teselas que tienen algún trazo.
+      const conTrazos = (i: number) =>
+        dibujando || lista.some((t) => t.caja.maxY >= i * TESELA && t.caja.minY <= (i + 1) * TESELA)
+      const base = capa.getBoundingClientRect()
+      const vista = getScrollContainer()?.getBoundingClientRect() ?? { top: 0, bottom: window.innerHeight }
+      const desde = Math.floor((vista.top - base.top) / TESELA) - 1
+      const hasta = Math.floor((vista.bottom - base.top) / TESELA) + 1
+      const ultima = Math.ceil(base.height / TESELA) - 1
+      const quiero = new Set<number>()
+      if (hayAlgo && base.width > 0) {
+        for (let i = Math.max(0, desde); i <= Math.min(ultima, hasta); i++) if (conTrazos(i)) quiero.add(i)
+      }
+      for (const i of [...teselas.current.keys()]) if (!quiero.has(i)) liberar(i)
+      for (const i of quiero) {
+        let canvas = teselas.current.get(i)
+        const nueva = !canvas
+        if (!canvas) {
+          canvas = document.createElement('canvas')
+          canvas.className = 'absolute left-0'
+          canvas.setAttribute('aria-hidden', 'true')
+          caja.appendChild(canvas)
+          teselas.current.set(i, canvas)
+        }
+        if (nueva || repintar) pintarTesela(i, canvas, base.width, base.height)
+      }
+    },
+    [colocados, liberar, pintarTesela],
+  )
+
+  /** La maqueta ha cambiado (o los trazos): recolocar y repintar. */
+  const repaint = useCallback(() => {
+    colocadosRef.current = null
+    actualizar(true)
+  }, [actualizar])
+
+  // Cambios de maqueta: tamaño del tema (ancho de columna, añadidos, imágenes,
+  // fuentes) y cambios dentro del texto que no cambian el alto (mover un
+  // añadido, ver el original de un truco).
+  useEffect(() => {
+    const capa = containerRef.current
+    const raiz = capa?.parentElement
+    if (!capa || !raiz) return
+    let frame = 0
+    const programar = () => {
+      if (frame) return
+      frame = requestAnimationFrame(() => {
+        frame = 0
+        if (!isDrawing.current) repaint()
+      })
+    }
+    const ro = new ResizeObserver(programar)
+    ro.observe(capa)
+    const mo = new MutationObserver(programar)
+    const article = raiz.querySelector('article')
+    if (article) mo.observe(article, { childList: true, subtree: true, attributes: true, attributeFilter: ['hidden'] })
+    return () => {
+      ro.disconnect()
+      mo.disconnect()
+      cancelAnimationFrame(frame)
+    }
   }, [repaint])
 
-  // Repinta cuando cambian los trazos o el tema claro/oscuro
+  // Al hacer scroll se crean las teselas que entran y se liberan las que salen.
+  useEffect(() => {
+    const sc = getScrollContainer()
+    const target: HTMLElement | Window = sc ?? window
+    let frame = 0
+    const onScroll = () => {
+      if (frame) return
+      frame = requestAnimationFrame(() => {
+        frame = 0
+        actualizar(false)
+      })
+    }
+    target.addEventListener('scroll', onScroll, { passive: true })
+    window.addEventListener('resize', onScroll)
+    return () => {
+      target.removeEventListener('scroll', onScroll)
+      window.removeEventListener('resize', onScroll)
+      cancelAnimationFrame(frame)
+    }
+  }, [actualizar])
+
+  // Repinta cuando cambian los trazos, el tema claro/oscuro, el modo o el modo dibujo
   useEffect(() => {
     repaint()
-  }, [strokes, dark, repaint])
+  }, [strokes, dark, amplio, drawingMode, repaint])
+
+  // Al salir se libera todo.
+  useEffect(() => {
+    const vivas = teselas.current
+    return () => {
+      for (const c of vivas.values()) {
+        c.width = 0
+        c.height = 0
+        c.remove()
+      }
+      vivas.clear()
+    }
+  }, [])
+
+  // Aviso: en modo amplio no se ven los dibujos antiguos (no saben a qué párrafo van).
+  useEffect(() => {
+    if (!amplio || antiguosOcultos === 0) {
+      toast.dismiss('dibujos-antiguos')
+      return
+    }
+    toast('Tus dibujos antiguos de este tema se ven en modo página', {
+      id: 'dibujos-antiguos',
+      description: 'Se hicieron antes de que la columna pudiera cambiar de ancho; en modo amplio caerían encima de otro texto.',
+      duration: 10_000,
+      action: { label: 'Modo página', onClick: () => setModo('pagina') },
+    })
+  }, [amplio, antiguosOcultos, setModo])
 
   // Guardado con debounce. El tema va como argumento para que un guardado
   // pendiente nunca acabe en otro tema.
@@ -314,28 +549,37 @@ export function DrawingCanvas({ temaId, canAnnotate }: DrawingCanvasProps) {
 
   const canDraw = drawingMode && canAnnotate && strokesLoaded
 
-  function getPos(e: React.MouseEvent | React.TouchEvent): Point | null {
-    const canvas = canvasRef.current
-    if (!canvas) return null
-    const rect = canvas.getBoundingClientRect()
-    const source = 'touches' in e ? e.touches[0] : e
-    if (!source) return null
-    return { x: roundCoord(source.clientX - rect.left), y: roundCoord(source.clientY - rect.top) }
+  /** Punto del puntero en coordenadas de la capa del dibujo. */
+  function getPos(e: React.PointerEvent): Point | null {
+    const capa = containerRef.current
+    if (!capa) return null
+    const rect = capa.getBoundingClientRect()
+    return { x: roundCoord(e.clientX - rect.left), y: roundCoord(e.clientY - rect.top) }
   }
 
   /**
    * Añade un trazo si cabe en los límites del servidor. Si no cabe, no se
-   * añade, se borra su previsualización y se avisa.
+   * añade, se borra su previsualización y se avisa. El trazo se guarda
+   * anclado al párrafo en el que empieza (ver dibujo-anclado.ts).
    */
   function commitStroke(points: Point[]): boolean {
     if (points.length < 2) return true
-    const stroke: Stroke = {
-      tool: activeTool,
-      color: activeTool === 'pen' ? PEN_COLOR : MARKER_COLOR,
-      width: activeTool === 'pen' ? 2 : 12,
-      points,
+    const bloque = bloqueEn(points[0])
+    const stroke = anclarTrazo(
+      {
+        tool: activeTool,
+        color: activeTool === 'pen' ? PEN_COLOR : MARKER_COLOR,
+        width: activeTool === 'pen' ? 2 : 12,
+        points,
+      },
+      bloque,
+    )
+    let current = useViewerStore.getState().strokes
+    // En modo página los trazos antiguos están donde se dibujaron: se anclan
+    // ya a su párrafo para que sigan en su sitio en cualquier ancho.
+    if (!amplio && current.some(esAntiguo)) {
+      current = current.map((t) => (esAntiguo(t) ? anclarTrazo(t, bloqueEn(t.points[0] ?? { x: 0, y: 0 })) : t))
     }
-    const current = useViewerStore.getState().strokes
     const problem = drawingLimitProblem(current, stroke)
     if (problem) {
       warnDrawingLimit(problem, 'discarded')
@@ -346,8 +590,31 @@ export function DrawingCanvas({ temaId, canAnnotate }: DrawingCanvasProps) {
     return true
   }
 
-  function startDraw(e: React.MouseEvent | React.TouchEvent) {
-    if (!canDraw) return
+  /** Pinta el último tramo del trazo en curso en las teselas que toca. */
+  function pintarTramo(a: Point, b: Point) {
+    const capa = containerRef.current
+    if (!capa) return
+    const altoTotal = capa.getBoundingClientRect().height
+    const tramo: TrazoColocado = {
+      trazo: { tool: activeTool, color: PEN_COLOR, width: activeTool === 'pen' ? 2 : 12, points: [] },
+      puntos: [a, b],
+      caja: { minX: 0, minY: 0, maxX: 0, maxY: 0 },
+    }
+    const margen = 20
+    for (const [i, canvas] of teselas.current) {
+      const top = i * TESELA
+      const abajo = Math.min(top + TESELA, altoTotal)
+      if (Math.max(a.y, b.y) + margen < top || Math.min(a.y, b.y) - margen > abajo) continue
+      const ctx = canvas.getContext('2d')
+      if (!ctx) continue
+      const densidad = canvas.width / Math.max(1, parseFloat(canvas.style.width) || canvas.width)
+      ctx.setTransform(densidad, 0, 0, densidad, 0, -top * densidad)
+      pintarTrazo(ctx, tramo, dark)
+    }
+  }
+
+  function startDraw(e: React.PointerEvent<HTMLDivElement>) {
+    if (!canDraw || (e.pointerType === 'mouse' && e.button !== 0)) return
     const pos = getPos(e)
     if (!pos) return
     const full = drawingFullProblem(useViewerStore.getState().strokes)
@@ -355,14 +622,13 @@ export function DrawingCanvas({ temaId, canAnnotate }: DrawingCanvasProps) {
       warnDrawingLimit(full, 'not-started')
       return
     }
+    e.currentTarget.setPointerCapture(e.pointerId)
     isDrawing.current = true
     currentPoints.current = [pos]
   }
 
-  function draw(e: React.MouseEvent | React.TouchEvent) {
+  function draw(e: React.PointerEvent<HTMLDivElement>) {
     if (!isDrawing.current || !canDraw) return
-    const canvas = canvasRef.current
-    if (!canvas) return
     const pos = getPos(e)
     if (!pos) return
     const pts = currentPoints.current
@@ -370,17 +636,7 @@ export function DrawingCanvas({ temaId, canAnnotate }: DrawingCanvasProps) {
     // Simplificación: los puntos a menos de 1 px del anterior no aportan nada.
     if (last && Math.hypot(pos.x - last.x, pos.y - last.y) < 1) return
     pts.push(pos)
-
-    const ctx = canvas.getContext('2d')
-    if (ctx && pts.length >= 2) {
-      ctx.save()
-      applyToolStyle(ctx, activeTool, PEN_COLOR, 2, dark)
-      ctx.beginPath()
-      ctx.moveTo(pts[pts.length - 2].x, pts[pts.length - 2].y)
-      ctx.lineTo(pts[pts.length - 1].x, pts[pts.length - 1].y)
-      ctx.stroke()
-      ctx.restore()
-    }
+    if (last) pintarTramo(last, pos)
 
     // Sin pasarse de los límites mientras se dibuja
     const used = totalPoints(useViewerStore.getState().strokes)
@@ -407,27 +663,23 @@ export function DrawingCanvas({ temaId, canAnnotate }: DrawingCanvasProps) {
   return (
     <div
       ref={containerRef}
-      className="absolute inset-0 pointer-events-none"
+      className="absolute inset-0 pointer-events-none overflow-hidden"
       // Por encima del texto (el <article> es relative) y sin capturar eventos salvo al dibujar
       style={{ zIndex: drawingMode ? 10 : 1 }}
+      aria-hidden="true"
     >
-      <canvas
-        ref={canvasRef}
-        className="absolute inset-0"
-        style={{
-          pointerEvents: canDraw ? 'auto' : 'none',
-          touchAction: canDraw ? 'none' : 'auto',
-          cursor: canDraw ? 'crosshair' : undefined,
-        }}
-        aria-hidden="true"
-        onMouseDown={startDraw}
-        onMouseMove={draw}
-        onMouseUp={endDraw}
-        onMouseLeave={endDraw}
-        onTouchStart={startDraw}
-        onTouchMove={draw}
-        onTouchEnd={endDraw}
-      />
+      <div ref={teselasRef} className="absolute inset-0" />
+      {canDraw && (
+        <div
+          className="absolute inset-0"
+          style={{ pointerEvents: 'auto', touchAction: 'none', cursor: 'crosshair' }}
+          onPointerDown={startDraw}
+          onPointerMove={draw}
+          onPointerUp={endDraw}
+          onPointerCancel={endDraw}
+          onLostPointerCapture={endDraw}
+        />
+      )}
     </div>
   )
 }

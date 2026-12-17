@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react'
 import Link from 'next/link'
-import { ArrowLeft } from 'lucide-react'
+import { ArrowLeft, ListChecks } from 'lucide-react'
 import { Aviso } from '@/components/aviso'
 import { AvisoSinConexion } from '@/components/aviso-sin-conexion'
 import { Emblema } from '@/components/identidad/emblema'
@@ -12,7 +12,9 @@ import { buttonVariants } from '@/components/ui/button'
 import { useSession } from '@/lib/auth/session'
 import { cn } from '@/lib/utils'
 import { ESTADO_LABEL, ULTIMA_OPOSICION_KEY, type OposicionInfo } from '@/lib/oposiciones'
-import { temaDisponible } from '@/lib/temario'
+import { temaConTest, temaDisponible } from '@/lib/temario'
+import { hacerTestHref, testsHref } from '@/lib/tests/rutas'
+import { useMejoresNotas } from '@/lib/tests/use-notas'
 import { contarAprendidos, useProgresos } from '@/lib/use-progresos'
 import { useTemario } from '@/lib/use-temario'
 import { EscaleraCasco } from './escalera-casco'
@@ -26,6 +28,7 @@ export function TemarioPage({ oposicion }: { oposicion: OposicionInfo }) {
   const temario = temarioState.status === 'ready' ? temarioState.temario : null
   const userId = session.status === 'signed-in' ? (session.user?.id ?? null) : null
   const progresos = useProgresos(userId, temario)
+  const notas = useMejoresNotas(userId, temario?.oposicion.id ?? null)
   const estado = temario?.oposicion.estado ?? oposicion.estado
   const { corto } = IDENTIDAD[oposicion.slug]
   const total = temario?.temas.length ?? 0
@@ -73,12 +76,21 @@ export function TemarioPage({ oposicion }: { oposicion: OposicionInfo }) {
                       <span className="sr-only"> (temas aprendidos)</span>
                     </p>
                   )}
-                  <EscaleraCasco
-                    temario={temario}
-                    progresos={progresos}
-                    conSesion={!!userId}
-                    oposicion={oposicion.slug}
-                  />
+                  <div className="flex flex-col gap-2 sm:flex-row">
+                    <EscaleraCasco
+                      temario={temario}
+                      progresos={progresos}
+                      conSesion={!!userId}
+                      oposicion={oposicion.slug}
+                    />
+                    <Link
+                      href={testsHref(oposicion.slug)}
+                      className="inline-flex h-10 items-center justify-center gap-2 rounded-lg border-2 border-ambar px-3.5 font-heading text-sm font-black tracking-[0.02em] text-ambar uppercase outline-none hover:bg-ambar hover:text-marino-profundo focus-visible:ring-4 focus-visible:ring-ambar/50"
+                    >
+                      <ListChecks className="size-4" aria-hidden="true" />
+                      Tests
+                    </Link>
+                  </div>
                 </>
               )}
               <Emblema className="hidden h-20 w-[4.5rem] md:block" />
@@ -174,6 +186,15 @@ export function TemarioPage({ oposicion }: { oposicion: OposicionInfo }) {
                           tema={tema}
                           estado={estadoTema}
                           progreso={progreso ? Math.round(progreso.scroll_percent) : null}
+                          test={
+                            temaConTest(tema)
+                              ? {
+                                  href: hacerTestHref(oposicion.slug, { modo: 'tema', tema: tema.slug }),
+                                  preguntas: tema.num_preguntas,
+                                  mejor: notas?.get(tema.id)?.mejor ?? null,
+                                }
+                              : null
+                          }
                         />
                       )
                     })}

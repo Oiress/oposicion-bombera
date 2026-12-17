@@ -24,10 +24,10 @@ const poppins = Poppins({
   display: 'swap',
 })
 
-const SITE_NAME = 'Oposiciones a Bombero/a — Temario de estudio'
-const SHORT_NAME = 'Oposición Bombero/a'
+const SITE_NAME = 'Oposiciones a Bombera — Temario de estudio'
+const SHORT_NAME = 'Oposición Bombera'
 const SITE_DESCRIPTION =
-  'Temario de estudio para las oposiciones a bombero/a: Consorcio (CEIS Murcia), Alicante y AENA.'
+  'Temario de estudio para las oposiciones a bombera: Consorcio (CEIS Murcia), Alicante y AENA.'
 
 export const metadata: Metadata = {
   // Base para las URL absolutas de Open Graph. Sale de NEXT_PUBLIC_SITE_URL
