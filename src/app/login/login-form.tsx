@@ -2,25 +2,30 @@
 
 import { useState, useTransition } from 'react'
 import Link from 'next/link'
+import { useRouter, useSearchParams } from 'next/navigation'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { loginSchema, type LoginInput } from '@/lib/schemas'
-import { loginAction } from '@/app/actions/auth'
-import { withNext } from '@/app/auth/redirect'
+import { authErrorText, SERVICE_UNAVAILABLE } from '@/lib/auth/auth-errors'
+import { authErrorMessage } from '@/lib/auth/messages'
+import { safeNextPath, withNext } from '@/lib/auth/redirect'
+import { getSupabase } from '@/lib/supabase/client'
+import { REGISTRO_ABIERTO } from '@/lib/site'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 
-interface LoginFormProps {
-  /** Ruta a la que volver tras entrar (ya validada en el servidor). */
-  next: string
-  /** Mensaje de error inicial, p. ej. un enlace de correo caducado. */
-  initialError: string | null
-}
-
-export function LoginForm({ next, initialError }: LoginFormProps) {
-  const [serverError, setServerError] = useState<string | null>(initialError)
+/** Inicio de sesión con correo y contraseña, todo en el navegador. */
+export function LoginForm() {
+  const searchParams = useSearchParams()
+  const router = useRouter()
+  // Ruta a la que volver tras entrar (solo rutas relativas de esta web).
+  const next = safeNextPath(searchParams.get('next'))
+  // Mensaje inicial, p. ej. un enlace de correo caducado (solo códigos conocidos).
+  const [serverError, setServerError] = useState<string | null>(() =>
+    authErrorMessage(searchParams.get('error') ?? undefined),
+  )
   const [isPending, startTransition] = useTransition()
 
   const {
@@ -33,15 +38,24 @@ export function LoginForm({ next, initialError }: LoginFormProps) {
 
   function onSubmit(data: LoginInput) {
     setServerError(null)
-    const formData = new FormData()
-    formData.set('email', data.email)
-    formData.set('password', data.password)
-    formData.set('next', next)
-
     startTransition(async () => {
-      const result = await loginAction(formData)
-      if (result && 'error' in result) {
-        setServerError(result.error)
+      const supabase = getSupabase()
+      if (!supabase) {
+        setServerError(SERVICE_UNAVAILABLE)
+        return
+      }
+      try {
+        const { error } = await supabase.auth.signInWithPassword({
+          email: data.email,
+          password: data.password,
+        })
+        if (error) {
+          setServerError(authErrorText(error, 'Correo o contraseña incorrectos. Inténtalo de nuevo.'))
+          return
+        }
+        router.replace(next)
+      } catch (error) {
+        setServerError(authErrorText(error, SERVICE_UNAVAILABLE))
       }
     })
   }
@@ -76,7 +90,7 @@ export function LoginForm({ next, initialError }: LoginFormProps) {
               <div className="flex items-center justify-between gap-2">
                 <Label htmlFor="password">Contraseña</Label>
                 <Link
-                  href="/recuperar-contrasena"
+                  href="/recuperar-contrasena/"
                   className="text-sm text-muted-foreground hover:text-foreground hover:underline"
                 >
                   ¿Has olvidado tu contraseña?
@@ -108,7 +122,7 @@ export function LoginForm({ next, initialError }: LoginFormProps) {
 
             <Button
               type="submit"
-              className="w-full bg-[hsl(15,85%,50%)] hover:bg-[hsl(15,85%,42%)] text-white"
+              className="w-full bg-acento text-acento-foreground hover:bg-acento/90"
               disabled={isPending}
               aria-busy={isPending}
             >
@@ -116,15 +130,18 @@ export function LoginForm({ next, initialError }: LoginFormProps) {
             </Button>
           </form>
 
-          <p className="mt-6 text-center text-sm text-muted-foreground">
-            ¿No tienes cuenta?{' '}
-            <Link
-              href={withNext('/register', next)}
-              className="font-medium text-[hsl(15,85%,50%)] hover:underline"
-            >
-              Regístrate gratis
-            </Link>
-          </p>
+          {/* Hoy el registro está cerrado: no hay enlace (ver NEXT_PUBLIC_REGISTRO_ABIERTO). */}
+          {REGISTRO_ABIERTO && (
+            <p className="mt-6 text-center text-sm text-muted-foreground">
+              ¿No tienes cuenta?{' '}
+              <Link
+                href={withNext('/register/', next)}
+                className="font-medium text-acento-texto hover:underline"
+              >
+                Regístrate
+              </Link>
+            </p>
+          )}
         </CardContent>
       </Card>
     </div>

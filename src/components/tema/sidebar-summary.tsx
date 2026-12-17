@@ -1,19 +1,17 @@
 'use client'
 
 import { useCallback, useEffect, useRef, useState } from 'react'
-import Link from 'next/link'
-import { usePathname } from 'next/navigation'
 import { ChevronLeft, ChevronRight, NotebookPen } from 'lucide-react'
 import { useDebouncedCallback } from 'use-debounce'
 import { toast } from 'sonner'
-import { Button } from '@/components/ui/button'
 import { Textarea } from '@/components/ui/textarea'
 import { Sheet, SheetContent, SheetTitle, SheetTrigger } from '@/components/ui/sheet'
 import { useLocalStorage } from '@/hooks/use-local-storage'
 import { VIEWER_LIMITS } from '@/lib/schemas'
 import { useTemaVisit, useViewerStore } from '@/store/viewer-store'
-import { errorDetail, jsonOrThrow, readApiError } from './api-error'
+import { errorDetail } from '@/lib/supabase/errors'
 import { registerUnloadSave, UNLOAD_PRIORITY } from './unload-saver'
+import { fetchSummary, saveSummary, summarySave } from './viewer-data'
 
 const MAX_LENGTH = VIEWER_LIMITS.summaryMaxChars
 
@@ -41,10 +39,6 @@ interface SidebarSummaryProps {
 interface PendingSummary {
   temaId: number
   content: string
-}
-
-function summaryUrl(temaId: number) {
-  return `/api/summaries/${temaId}`
 }
 
 export function SidebarSummary({ temaId, canAnnotate, isAuthenticated }: SidebarSummaryProps) {
@@ -77,15 +71,8 @@ export function SidebarSummary({ temaId, canAnnotate, isAuthenticated }: Sidebar
     pendingRef.current = null
     const seq = ++saveSeq.current
     reportStatus(seq, 'saving')
-    fetch(summaryUrl(id), {
-      method: 'PUT',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ content }),
-    })
-      .then(async (r) => {
-        if (!r.ok) throw await readApiError(r)
-        reportStatus(seq, 'saved')
-      })
+    saveSummary(id, content)
+      .then(() => reportStatus(seq, 'saved'))
       .catch((error: unknown) => {
         const detail = errorDetail(error)
         reportStatus(seq, 'error', detail)
@@ -98,14 +85,13 @@ export function SidebarSummary({ temaId, canAnnotate, isAuthenticated }: Sidebar
     if (!canAnnotate) return
     let cancelled = false
     loadedTemaRef.current = null
-    fetch(summaryUrl(temaId))
-      .then((r) => jsonOrThrow<{ content?: string | null }>(r))
-      .then((data) => {
+    fetchSummary(temaId)
+      .then((content) => {
         if (cancelled) return
         // Lo que llega del servidor manda: fuera cualquier guardado programado antes.
         debouncedSave.cancel()
         pendingRef.current = null
-        loadSummary(temaId, data?.content ?? '')
+        loadSummary(temaId, content)
         loadedTemaRef.current = temaId
         setStatus('idle')
         setStatusDetail(null)
@@ -138,7 +124,11 @@ export function SidebarSummary({ temaId, canAnnotate, isAuthenticated }: Sidebar
       peek: () => {
         const pending = pendingRef.current
         if (!pending) return null
-        return { url: summaryUrl(pending.temaId), body: JSON.stringify({ content: pending.content }) }
+        try {
+          return summarySave(pending.temaId, pending.content)
+        } catch {
+          return null // Sin sesión ya no se puede guardar.
+        }
       },
       markSent: (result) => {
         pendingRef.current = null
@@ -225,8 +215,6 @@ function SummaryPanel({
   const summary = useViewerStore((s) => s.summary)
   const summaryLoaded = useViewerStore((s) => s.summaryLoaded)
   const setSummary = useViewerStore((s) => s.setSummary)
-  const pathname = usePathname()
-  const next = encodeURIComponent(pathname ?? '/temas')
 
   return (
     <div className="flex h-full flex-col space-y-3 p-4">
@@ -246,31 +234,11 @@ function SummaryPanel({
 
       {!canAnnotate ? (
         <div className="flex flex-1 flex-col items-center justify-center gap-3 text-center text-muted-foreground">
-          {isAuthenticated ? (
-            <p className="text-sm">
-              El resumen propio está disponible en los temas incluidos en tu plan. La suscripción
-              premium estará disponible próximamente.
-            </p>
-          ) : (
-            <>
-              <p className="text-sm">
-                Inicia sesión o crea una cuenta gratuita para escribir tu propio resumen del tema.
-              </p>
-              <div className="flex flex-wrap justify-center gap-2">
-                <Button size="sm" nativeButton={false} render={<Link href={`/login?next=${next}`} />}>
-                  Iniciar sesión
-                </Button>
-                <Button
-                  size="sm"
-                  variant="outline"
-                  nativeButton={false}
-                  render={<Link href={`/register?next=${next}`} />}
-                >
-                  Crear cuenta
-                </Button>
-              </div>
-            </>
-          )}
+          <p className="text-sm">
+            {isAuthenticated
+              ? 'El resumen propio está disponible en los temas que puedes leer.'
+              : 'Inicia sesión para escribir tu propio resumen del tema.'}
+          </p>
         </div>
       ) : (
         <>

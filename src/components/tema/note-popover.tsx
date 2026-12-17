@@ -8,7 +8,8 @@ import { useViewerStore } from '@/store/viewer-store'
 import { toast } from 'sonner'
 import { VIEWER_LIMITS } from '@/lib/schemas'
 import type { Annotation } from '@/types/database'
-import { errorDetail, isNotFound, jsonOrThrow, readApiError } from './api-error'
+import { errorDetail, isNotFound } from '@/lib/supabase/errors'
+import { createAnnotation, deleteAnnotation, updateAnnotation as saveAnnotationPatch } from './viewer-data'
 
 interface NotePopoverProps {
   pid: string
@@ -80,21 +81,15 @@ function NoteEditor({
     setSaving(true)
     try {
       if (existingNote) {
-        const res = await fetch(`/api/annotations/${existingNote.id}`, {
-          method: 'PATCH',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ content }),
-        })
-        const { annotation } = await jsonOrThrow<{ annotation: Annotation }>(res)
+        const annotation = await saveAnnotationPatch(existingNote.id, { content })
         updateAnnotation(existingNote.id, annotation)
       } else {
-        const res = await fetch('/api/annotations', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ tema_id: temaId, paragraph_id: pid, type: 'note', content }),
+        const annotation = await createAnnotation(temaId, {
+          type: 'note',
+          paragraph_id: pid,
+          content,
         })
-        const { annotation } = await jsonOrThrow<{ annotation: Annotation }>(res)
-        addAnnotation(annotation)
+        if (useViewerStore.getState().temaId === temaId) addAnnotation(annotation)
       }
       onDone()
     } catch (error) {
@@ -116,9 +111,8 @@ function NoteEditor({
     if (!existingNote) return
     setSaving(true)
     try {
-      const res = await fetch(`/api/annotations/${existingNote.id}`, { method: 'DELETE' })
-      // Un 404 es que ya estaba borrada: el resultado es el que se quería.
-      if (!res.ok && res.status !== 404) throw await readApiError(res)
+      // Si ya estaba borrada, no hay error: el resultado es el que se quería.
+      await deleteAnnotation(existingNote.id)
       removeAnnotation(existingNote.id)
       onDone()
     } catch (error) {

@@ -1,41 +1,48 @@
 import type { Metadata } from 'next'
-import { Inter, Lora } from 'next/font/google'
+import { Inter, Poppins } from 'next/font/google'
 import { ThemeProvider } from 'next-themes'
 import { Toaster } from '@/components/ui/sonner'
 import { Nav } from '@/components/nav'
-import { metadataBaseUrl } from '@/app/auth/site-url'
+import { SessionListener } from '@/lib/auth/session'
+import { metadataBaseUrl } from '@/lib/site'
 import './globals.css'
 
+// Títulos: Inter con eje opsz (a tamaño grande se comporta como Inter Display,
+// la tipografía del planificador de referencia). Texto: Poppins.
 const inter = Inter({
   subsets: ['latin'],
   variable: '--font-inter',
+  axes: ['opsz'],
   display: 'swap',
 })
 
-const lora = Lora({
+const poppins = Poppins({
   subsets: ['latin'],
-  variable: '--font-lora',
+  weight: ['400', '500', '600', '700'],
+  style: ['normal', 'italic'],
+  variable: '--font-poppins',
   display: 'swap',
 })
 
-const SITE_NAME = 'CEIS Murcia — Preparación Oposiciones Bombero'
+const SITE_NAME = 'Oposiciones a Bombero/a — Temario de estudio'
+const SHORT_NAME = 'Oposición Bombero/a'
 const SITE_DESCRIPTION =
-  'Plataforma de estudio para las oposiciones al CEIS Murcia. Temario completo, parte general y específica.'
+  'Temario de estudio para las oposiciones a bombero/a: Consorcio (CEIS Murcia), Alicante y AENA.'
 
 export const metadata: Metadata = {
-  // Base para las URL absolutas de Open Graph y canonical. Sale de
-  // NEXT_PUBLIC_SITE_URL; si falta, http://localhost:3000.
+  // Base para las URL absolutas de Open Graph. Sale de NEXT_PUBLIC_SITE_URL
+  // (con la subcarpeta de Pages); si falta, http://localhost:3000.
   metadataBase: metadataBaseUrl(),
-  title: SITE_NAME,
+  title: { default: SITE_NAME, template: `%s — ${SHORT_NAME}` },
   description: SITE_DESCRIPTION,
-  applicationName: 'CEIS Murcia',
+  applicationName: SHORT_NAME,
   openGraph: {
     type: 'website',
     locale: 'es_ES',
-    siteName: 'CEIS Murcia',
+    siteName: SHORT_NAME,
     title: SITE_NAME,
     description: SITE_DESCRIPTION,
-    url: '/',
+    url: './',
   },
   twitter: {
     card: 'summary',
@@ -46,9 +53,10 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="es" suppressHydrationWarning className={`${inter.variable} ${lora.variable}`}>
+    <html lang="es" suppressHydrationWarning className={`${inter.variable} ${poppins.variable}`}>
       <body className="min-h-screen bg-background font-sans antialiased">
         <ThemeProvider attribute="class" defaultTheme="system" enableSystem disableTransitionOnChange>
+          <SessionListener />
           <Nav />
           <main id="main-content">{children}</main>
           <Toaster />

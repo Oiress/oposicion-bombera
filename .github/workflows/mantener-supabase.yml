@@ -1,0 +1,56 @@
+# Mantiene despierto el proyecto de Supabase.
+#
+# En el plan gratuito, Supabase pausa el proyecto tras unos 7 días sin
+# actividad; la web dejaría de poder iniciar sesión y leer temas hasta
+# reactivarlo a mano. Este flujo hace dos veces por semana una consulta real y
+# pequeña (un slug de la tabla pública `oposiciones`) con la clave pública.
+#
+# - Si la consulta falla, el flujo falla y GitHub avisa por correo al dueño.
+# - GitHub desactiva los flujos programados de un repositorio sin actividad
+#   durante 60 días; el último paso vuelve a activar este flujo para evitarlo,
+#   sin hacer commits de relleno.
+# - Se puede lanzar a mano: Actions → «Mantener Supabase despierto» → Run workflow.
+#
+# Usa las mismas variables de repositorio que la publicación
+# (Settings → Secrets and variables → Actions → Variables).
+name: Mantener Supabase despierto
+
+on:
+  schedule:
+    # Lunes y jueves a las 06:23 UTC (minuto raro para no coincidir con la hora en punto).
+    - cron: '23 6 * * 1,4'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: write
+
+concurrency:
+  group: mantener-supabase
+  cancel-in-progress: true
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Consultar la tabla pública de oposiciones
+        env:
+          NEXT_PUBLIC_SUPABASE_URL: ${{ vars.NEXT_PUBLIC_SUPABASE_URL }}
+          NEXT_PUBLIC_SUPABASE_ANON_KEY: ${{ vars.NEXT_PUBLIC_SUPABASE_ANON_KEY }}
+        run: |
+          if [ -z "$NEXT_PUBLIC_SUPABASE_URL" ] || [ -z "$NEXT_PUBLIC_SUPABASE_ANON_KEY" ]; then
+            echo "::error::Faltan NEXT_PUBLIC_SUPABASE_URL o NEXT_PUBLIC_SUPABASE_ANON_KEY en las variables del repositorio."
+            exit 1
+          fi
+          # La clave va en una cabecera y no se imprime. Vale la clave anon
+          # (JWT) o la publicable (sb_publishable_…).
+          respuesta=$(curl -fsS --retry 3 --retry-all-errors --max-time 30 \
+            -H "apikey: $NEXT_PUBLIC_SUPABASE_ANON_KEY" \
+            "${NEXT_PUBLIC_SUPABASE_URL%/}/rest/v1/oposiciones?select=slug&limit=1")
+          echo "Respuesta de Supabase: $respuesta"
+
+      - name: Reactivar este flujo (evita que GitHub lo desactive a los 60 días)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api -X PUT "repos/${{ github.repository }}/actions/workflows/mantener-supabase.yml/enable"

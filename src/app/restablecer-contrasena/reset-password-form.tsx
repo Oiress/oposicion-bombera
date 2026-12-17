@@ -2,10 +2,18 @@
 
 import { useState, useTransition } from 'react'
 import Link from 'next/link'
+import { useRouter } from 'next/navigation'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
-import { resetPasswordSchema, type ResetPasswordInput } from '@/app/auth/schemas'
-import { resetPasswordAction } from '@/app/actions/auth'
+import { toast } from 'sonner'
+import { resetPasswordSchema, type ResetPasswordInput } from '@/lib/auth/schemas'
+import {
+  authErrorText,
+  RECOVERY_LINK_INVALID,
+  SERVICE_UNAVAILABLE,
+} from '@/lib/auth/auth-errors'
+import { getSupabase } from '@/lib/supabase/client'
+import { checkRecoverySession } from './reset-password'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -15,6 +23,7 @@ export function ResetPasswordForm({ email }: { email: string | null }) {
   const [serverError, setServerError] = useState<string | null>(null)
   const [linkExpired, setLinkExpired] = useState(false)
   const [isPending, startTransition] = useTransition()
+  const router = useRouter()
 
   const {
     register,
@@ -27,15 +36,31 @@ export function ResetPasswordForm({ email }: { email: string | null }) {
   function onSubmit(data: ResetPasswordInput) {
     setServerError(null)
     setLinkExpired(false)
-    const formData = new FormData()
-    formData.set('password', data.password)
-    formData.set('confirmPassword', data.confirmPassword)
-
     startTransition(async () => {
-      const result = await resetPasswordAction(formData)
-      if (result && 'error' in result) {
-        setServerError(result.error)
-        setLinkExpired(result.code === 'recovery_link_invalid')
+      const supabase = getSupabase()
+      if (!supabase) {
+        setServerError(SERVICE_UNAVAILABLE)
+        return
+      }
+      try {
+        // Se vuelve a comprobar al guardar: los 15 minutos pueden haber pasado.
+        const check = await checkRecoverySession()
+        if (check.status !== 'ready') {
+          setServerError(check.status === 'unavailable' ? SERVICE_UNAVAILABLE : RECOVERY_LINK_INVALID)
+          setLinkExpired(check.status === 'invalid')
+          return
+        }
+        const { error } = await supabase.auth.updateUser({ password: data.password })
+        if (error) {
+          setServerError(
+            authErrorText(error, 'No se ha podido cambiar la contraseña. Inténtalo de nuevo.'),
+          )
+          return
+        }
+        toast.success('Contraseña cambiada')
+        router.replace('/')
+      } catch (error) {
+        setServerError(authErrorText(error, SERVICE_UNAVAILABLE))
       }
     })
   }
@@ -98,7 +123,7 @@ export function ResetPasswordForm({ email }: { email: string | null }) {
                 {serverError}
                 {linkExpired && (
                   <Link
-                    href="/recuperar-contrasena"
+                    href="/recuperar-contrasena/"
                     className="mt-2 block font-medium underline underline-offset-4"
                   >
                     Pedir un enlace nuevo
@@ -109,7 +134,7 @@ export function ResetPasswordForm({ email }: { email: string | null }) {
 
             <Button
               type="submit"
-              className="w-full bg-[hsl(15,85%,50%)] hover:bg-[hsl(15,85%,42%)] text-white"
+              className="w-full bg-acento text-acento-foreground hover:bg-acento/90"
               disabled={isPending}
               aria-busy={isPending}
             >

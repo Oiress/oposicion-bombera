@@ -1,0 +1,91 @@
+# Publica la web estática en GitHub Pages en cada push a master.
+#
+# Requisitos (una sola vez, en GitHub):
+#   - Settings → Pages → Build and deployment → Source: «GitHub Actions».
+#   - Settings → Secrets and variables → Actions → pestaña «Variables»:
+#       NEXT_PUBLIC_SUPABASE_URL, NEXT_PUBLIC_SUPABASE_ANON_KEY,
+#       NEXT_PUBLIC_SITE_URL (p. ej. https://usuario.github.io/oposicion-bombera)
+#       y NEXT_PUBLIC_BASE_PATH (p. ej. /oposicion-bombera).
+#     Son valores públicos: acaban dentro del JavaScript que descarga cualquiera.
+#     La clave service_role NUNCA va aquí.
+name: Publicar en GitHub Pages
+
+on:
+  push:
+    branches: [master]
+  workflow_dispatch:
+
+# Por defecto, nada. Cada trabajo pide solo lo que necesita.
+permissions: {}
+
+# Un despliegue cada vez; si llegan dos pushes seguidos, el segundo espera
+# (no se cancela el que está en marcha para no dejar Pages a medias).
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - name: Descargar el código
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Instalar Node (versión de engines en package.json)
+        uses: actions/setup-node@v4
+        with:
+          node-version-file: package.json
+          cache: npm
+
+      - name: Instalar dependencias
+        run: npm ci
+
+      - name: Comprobar variables
+        env:
+          NEXT_PUBLIC_SUPABASE_URL: ${{ vars.NEXT_PUBLIC_SUPABASE_URL }}
+          NEXT_PUBLIC_SUPABASE_ANON_KEY: ${{ vars.NEXT_PUBLIC_SUPABASE_ANON_KEY }}
+          NEXT_PUBLIC_SITE_URL: ${{ vars.NEXT_PUBLIC_SITE_URL }}
+          NEXT_PUBLIC_BASE_PATH: ${{ vars.NEXT_PUBLIC_BASE_PATH }}
+        run: |
+          faltan=0
+          for v in NEXT_PUBLIC_SUPABASE_URL NEXT_PUBLIC_SUPABASE_ANON_KEY NEXT_PUBLIC_SITE_URL NEXT_PUBLIC_BASE_PATH; do
+            if [ -z "${!v}" ]; then
+              echo "::error::Falta la variable de repositorio $v (Settings → Secrets and variables → Actions → Variables)."
+              faltan=1
+            fi
+          done
+          exit $faltan
+
+      - name: Compilar (genera out/)
+        env:
+          NEXT_PUBLIC_SUPABASE_URL: ${{ vars.NEXT_PUBLIC_SUPABASE_URL }}
+          NEXT_PUBLIC_SUPABASE_ANON_KEY: ${{ vars.NEXT_PUBLIC_SUPABASE_ANON_KEY }}
+          NEXT_PUBLIC_SITE_URL: ${{ vars.NEXT_PUBLIC_SITE_URL }}
+          NEXT_PUBLIC_BASE_PATH: ${{ vars.NEXT_PUBLIC_BASE_PATH }}
+          # Opcional: 'true' abre el registro. Sin definir, registro cerrado.
+          NEXT_PUBLIC_REGISTRO_ABIERTO: ${{ vars.NEXT_PUBLIC_REGISTRO_ABIERTO }}
+          NEXT_TELEMETRY_DISABLED: '1'
+        run: npm run build
+
+      - name: Subir out/ como artefacto de Pages
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: out
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Publicar en GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4

@@ -1,91 +1,127 @@
+'use client'
+
+import { useState } from 'react'
 import Link from 'next/link'
-import { unstable_rethrow } from 'next/navigation'
-import type { User } from '@supabase/supabase-js'
-import { createSupabaseServerClient } from '@/lib/supabase/server'
-import { isSupabaseConfigured } from '@/lib/supabase/env'
-import { withTimeout } from '@/lib/supabase/timeout'
+import { useRouter } from 'next/navigation'
+import { toast } from 'sonner'
 import { cn } from '@/lib/utils'
+import { useSession } from '@/lib/auth/session'
+import { signOut } from '@/lib/auth/sign-out'
+import { REGISTRO_ABIERTO } from '@/lib/site'
+import { Emblema } from './identidad/emblema'
 import { ThemeToggle } from './theme-toggle'
 import { Button, buttonVariants } from './ui/button'
-import { logoutAction } from '@/app/actions/auth'
-
-/**
- * Usuario de la sesión, o null. La barra está en el layout raíz: si Supabase no
- * está configurado, falla o tarda, se pinta como invitado en vez de tumbar la
- * página entera.
- */
-async function getNavUser(): Promise<User | null> {
-  if (!isSupabaseConfigured()) return null
-  try {
-    const supabase = await createSupabaseServerClient()
-    const { data } = await withTimeout(supabase.auth.getUser(), '[nav] getUser')
-    return data.user ?? null
-  } catch (error) {
-    // Deja pasar los errores internos de Next (p. ej. el de cookies() al prerenderizar).
-    unstable_rethrow(error)
-    console.error('[nav] No se pudo obtener el usuario de Supabase:', error)
-    return null
-  }
-}
 
 /** En móvil, botones algo más estrechos para que la barra quepa a 360 px. */
 const NAV_ITEM_PADDING = 'px-2 sm:px-2.5'
 
-export async function Nav() {
-  const user = await getNavUser()
+/** Botones claros sobre la barra marino profundo. */
+const NAV_ITEM = cn(
+  buttonVariants({ variant: 'ghost', size: 'sm' }),
+  NAV_ITEM_PADDING,
+  'text-white hover:bg-white/10 hover:text-white dark:hover:bg-white/10 focus-visible:ring-ambar/70',
+)
+
+/**
+ * Barra superior. La web es estática, así que la sesión se conoce en el
+ * navegador: mientras se lee, no se enseñan los botones de cuenta.
+ */
+export function Nav() {
+  const { status } = useSession()
+  const router = useRouter()
+  const [leaving, setLeaving] = useState(false)
+
+  async function handleSignOut() {
+    setLeaving(true)
+    try {
+      await signOut()
+      router.push('/login/')
+    } catch {
+      toast.error('No se ha podido cerrar la sesión. Inténtalo de nuevo.')
+    } finally {
+      setLeaving(false)
+    }
+  }
 
   return (
-    <header className="sticky top-0 z-50 w-full border-b bg-background/80 backdrop-blur supports-[backdrop-filter]:bg-background/60">
-      <div className="container mx-auto flex h-16 items-center justify-between gap-2 px-3 sm:px-4">
+    // Altura total 4rem (barra de 3.5rem + cinta de 0.5rem): es la que descuenta
+    // el visor (--nav-height).
+    <header className="sticky top-0 z-50 w-full bg-marino-profundo text-white">
+      <div className="container mx-auto flex h-14 items-center justify-between gap-2 px-3 sm:px-4">
         <Link
           href="/"
-          className="flex shrink-0 items-center gap-2 whitespace-nowrap font-bold text-lg tracking-tight"
-          aria-label="Inicio CEIS Oposiciones"
+          className="flex shrink-0 items-center gap-2 rounded-md whitespace-nowrap outline-none focus-visible:ring-3 focus-visible:ring-ambar/70"
+          aria-label="Inicio: elegir oposición"
         >
-          <span className="text-[hsl(15,85%,50%)]">🔥</span>
-          {/* En móvil solo «CEIS» para que la barra quepa a 360 px */}
-          <span>
-            CEIS<span className="hidden sm:inline"> Murcia</span>
+          <Emblema className="h-9 w-8" />
+          {/* En móvil solo el emblema: el nombre del enlace lo da aria-label. */}
+          <span className="hidden font-heading text-[1.0625rem] leading-none font-black tracking-[0.01em] uppercase min-[26rem]:inline">
+            Bombero/a
+            <span className="hidden font-sans text-sm font-normal tracking-normal text-melocoton normal-case md:inline">
+              {' '}
+              · Temario
+            </span>
           </span>
         </Link>
 
         <nav className="flex items-center gap-1 sm:gap-2" aria-label="Navegación principal">
-          <Link href="/temas" className={cn(buttonVariants({ variant: 'ghost', size: 'sm' }), NAV_ITEM_PADDING)}>
-            Temario
+          {/* Por debajo de 360 px no cabe todo: «Oposiciones» lleva al mismo
+              sitio que el emblema, así que es lo primero que se oculta y
+              «Salir» sigue a la vista. */}
+          <Link href="/" className={cn(NAV_ITEM, 'hidden min-[22.5rem]:inline-flex')}>
+            Oposiciones
           </Link>
 
-          {user ? (
+          {status === 'signed-in' && (
             <>
-              <Link href="/cuenta" className={cn(buttonVariants({ variant: 'ghost', size: 'sm' }), NAV_ITEM_PADDING)}>
+              <Link
+                href="/cuenta/"
+                className={NAV_ITEM}
+              >
                 Mi cuenta
               </Link>
-              <form action={logoutAction}>
-                <Button variant="outline" size="sm" type="submit" className={NAV_ITEM_PADDING}>
-                  Salir
-                </Button>
-              </form>
+              <Button
+                variant="outline"
+                size="sm"
+                type="button"
+                className={cn(
+                  NAV_ITEM_PADDING,
+                  'border-white/40 bg-transparent text-white hover:bg-white/10 hover:text-white focus-visible:ring-ambar/70 dark:border-white/40 dark:bg-transparent',
+                )}
+                onClick={() => void handleSignOut()}
+                disabled={leaving}
+              >
+                Salir
+              </Button>
             </>
-          ) : (
+          )}
+          {status === 'signed-out' && (
             <>
-              <Link href="/login" className={cn(buttonVariants({ variant: 'ghost', size: 'sm' }), NAV_ITEM_PADDING)}>
+              <Link
+                href="/login/"
+                className={NAV_ITEM}
+              >
                 Entrar
               </Link>
-              <Link
-                href="/register"
-                className={cn(
-                  buttonVariants({ size: 'sm' }),
-                  NAV_ITEM_PADDING,
-                  'bg-[hsl(15,85%,50%)] [a]:hover:bg-[hsl(15,85%,42%)] text-white'
-                )}
-              >
-                Registrarse
-              </Link>
+              {REGISTRO_ABIERTO && (
+                <Link
+                  href="/register/"
+                  className={cn(
+                    buttonVariants({ size: 'sm' }),
+                    NAV_ITEM_PADDING,
+                    'bg-ambar text-marino-profundo [a]:hover:bg-ambar/90',
+                  )}
+                >
+                  Registrarse
+                </Link>
+              )}
             </>
           )}
 
-          <ThemeToggle />
+          <ThemeToggle className="text-white hover:bg-white/10 hover:text-white dark:hover:bg-white/10 focus-visible:ring-ambar/70" />
         </nav>
       </div>
+      <div className="franja-peligro" aria-hidden="true" />
     </header>
   )
 }

@@ -29,7 +29,7 @@ export default function GlobalError({ error, retry }: { error: unknown; retry: (
           textAlign: 'center',
         }}
       >
-        <title>Algo ha ido mal — CEIS Murcia</title>
+        <title>Algo ha ido mal</title>
         <main role="alert">
           <h1 style={{ fontSize: '1.5rem', margin: '0 0 0.75rem' }}>Algo ha ido mal</h1>
           <p style={{ opacity: 0.75, margin: '0 0 1.5rem' }}>

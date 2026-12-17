@@ -1,8 +1,9 @@
 import type { Database as GeneratedDatabase } from './database.generated'
 
 // Tipos de la base de datos escritos a mano a partir de las migraciones
-// (supabase/migrations/0001_init.sql y 0002_annotations.sql), con el mismo
-// formato que genera `supabase gen types typescript`.
+// (supabase/migrations/) y del contrato de la ronda 2 (oposiciones, bloques,
+// temas en el almacén privado, progress.aprendido…), con el mismo formato que
+// genera `supabase gen types typescript`.
 //
 // database.generated.ts se generó antes de aplicar la 0002 y solo contiene
 // `profiles` y `temas`; de él solo se toma __InternalSupabase. Las columnas
@@ -23,20 +24,26 @@ export type Stroke = {
   points: Array<{ x: number; y: number }>
 }
 
+/** Entrada del índice de un tema (campo `indice` del JSON del almacén). */
 export type TocItem = {
-  level: number
+  /** id del encabezado en el contenido (para saltar a él). */
+  id: string
   text: string
-  pid: string
+  /** 2 a 4 (h2…h4). */
+  level: number
 }
 
 /** profiles.role — check (role in ('free','premium')) */
 export type UserRole = 'free' | 'premium'
-/** temas.parte — check (parte in ('general','especifica')) */
-export type TemaParte = 'general' | 'especifica'
+/** oposiciones.estado */
+export type OposicionEstado = 'activa' | 'en_preparacion'
 /** annotations.type — check (type in ('note','highlight')) */
 export type AnnotationType = 'note' | 'highlight'
-/** annotations.color — check (color in ('yellow','green','pink','blue')) */
-export type HighlightColor = 'yellow' | 'green' | 'pink' | 'blue'
+/**
+ * annotations.color. Los cinco del método de subrayado (azul, verde, amarillo, naranja y
+ * cian) más el rosa, que solo se mantiene para datos antiguos.
+ */
+export type HighlightColor = 'yellow' | 'green' | 'blue' | 'orange' | 'cyan' | 'pink'
 
 // ── Esquema public ───────────────────────────────────────────────────────────
 
@@ -64,38 +71,131 @@ export type Database = {
         // La única FK (id → auth.users) apunta fuera del esquema public.
         Relationships: []
       }
-      temas: {
+      oposiciones: {
         Row: {
-          id: number
+          id: string
           slug: string
-          parte: TemaParte
-          numero: number
+          nombre: string
+          organismo: string
+          descripcion: string | null
+          orden: number
+          estado: OposicionEstado
+        }
+        Insert: {
+          id?: string
+          slug: string
+          nombre: string
+          organismo: string
+          descripcion?: string | null
+          orden?: number
+          estado?: OposicionEstado
+        }
+        Update: {
+          id?: string
+          slug?: string
+          nombre?: string
+          organismo?: string
+          descripcion?: string | null
+          orden?: number
+          estado?: OposicionEstado
+        }
+        Relationships: []
+      }
+      bloques: {
+        Row: {
+          id: string
+          oposicion_id: string
+          slug: string
           titulo: string
-          published: boolean
-          preview_for_free: boolean
+          descripcion: string | null
           orden: number
         }
         Insert: {
-          id?: number
+          id?: string
+          oposicion_id: string
           slug: string
-          parte: TemaParte
-          numero: number
           titulo: string
+          descripcion?: string | null
+          orden?: number
+        }
+        Update: {
+          id?: string
+          oposicion_id?: string
+          slug?: string
+          titulo?: string
+          descripcion?: string | null
+          orden?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: 'bloques_oposicion_id_fkey'
+            columns: ['oposicion_id']
+            isOneToOne: false
+            referencedRelation: 'oposiciones'
+            referencedColumns: ['id']
+          },
+        ]
+      }
+      temas: {
+        Row: {
+          id: number
+          oposicion_id: string
+          bloque_id: string | null
+          /** Número dentro del bloque. */
+          numero: number
+          /** Único por oposición: <bloque>-<NN>-<palabra>. */
+          slug: string
+          titulo: string
+          titulo_oficial: string | null
+          /** true cuando ya hay contenido subido al almacén. */
+          published: boolean
+          preview_for_free: boolean
+          /** Ruta del JSON en el almacén `temas-privados`; null sin contenido. */
+          storage_path: string | null
+          content_updated_at: string | null
+        }
+        Insert: {
+          id?: number
+          oposicion_id: string
+          bloque_id?: string | null
+          numero: number
+          slug: string
+          titulo: string
+          titulo_oficial?: string | null
           published?: boolean
           preview_for_free?: boolean
-          orden: number
+          storage_path?: string | null
+          content_updated_at?: string | null
         }
         Update: {
           id?: number
-          slug?: string
-          parte?: TemaParte
+          oposicion_id?: string
+          bloque_id?: string | null
           numero?: number
+          slug?: string
           titulo?: string
+          titulo_oficial?: string | null
           published?: boolean
           preview_for_free?: boolean
-          orden?: number
+          storage_path?: string | null
+          content_updated_at?: string | null
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: 'temas_oposicion_id_fkey'
+            columns: ['oposicion_id']
+            isOneToOne: false
+            referencedRelation: 'oposiciones'
+            referencedColumns: ['id']
+          },
+          {
+            foreignKeyName: 'temas_bloque_id_fkey'
+            columns: ['bloque_id']
+            isOneToOne: false
+            referencedRelation: 'bloques'
+            referencedColumns: ['id']
+          },
+        ]
       }
       // 0002_annotations.sql
       annotations: {
@@ -234,6 +334,9 @@ export type Database = {
           scroll_percent: number | null
           last_paragraph_id: string | null
           last_visited_at: string | null
+          /** La "llama": el tema está aprendido. */
+          aprendido: boolean
+          aprendido_at: string | null
         }
         Insert: {
           user_id: string
@@ -241,6 +344,8 @@ export type Database = {
           scroll_percent?: number | null
           last_paragraph_id?: string | null
           last_visited_at?: string | null
+          aprendido?: boolean
+          aprendido_at?: string | null
         }
         Update: {
           user_id?: string
@@ -248,6 +353,8 @@ export type Database = {
           scroll_percent?: number | null
           last_paragraph_id?: string | null
           last_visited_at?: string | null
+          aprendido?: boolean
+          aprendido_at?: string | null
         }
         Relationships: [
           {
@@ -272,8 +379,13 @@ export type Database = {
     }
     // handle_new_user y set_updated_at son funciones de trigger: no se
     // exponen por PostgREST y `supabase gen types` tampoco las incluye.
+    // puede_leer_tema la usan las políticas RLS y del almacén; la web no la
+    // llama directamente.
     Functions: {
-      [_ in never]: never
+      puede_leer_tema: {
+        Args: { tema_id: number }
+        Returns: boolean
+      }
     }
     Enums: {
       [_ in never]: never
@@ -289,6 +401,8 @@ export type Database = {
 type PublicTables = Database['public']['Tables']
 
 export type Profile = PublicTables['profiles']['Row']
+export type Oposicion = PublicTables['oposiciones']['Row']
+export type Bloque = PublicTables['bloques']['Row']
 export type Tema = PublicTables['temas']['Row']
 // En la 0002, annotations.created_at/updated_at son `default now()` sin
 // NOT NULL, así que la fila las admite nulas. En la práctica siempre llegan

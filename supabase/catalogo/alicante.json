@@ -1,0 +1,368 @@
+{
+  "formato": 1,
+  "oposicion": {
+    "slug": "alicante",
+    "nombre": "Consorcio Provincial de Bomberos de Alicante",
+    "organismo": "Consorcio Provincial para el Servicio de Prevención y Extinción de Incendios y Salvamento de Alicante (CPBA)",
+    "descripcion": "Bombero/a. Temario: Anexo I de las bases, BOP de Alicante n.º 101, de 28/05/2024.",
+    "orden": 2,
+    "estado": "en_preparacion"
+  },
+  "fuente": "BOP de Alicante n.º 101, de 28 de mayo de 2024, anuncio 3714, Anexo I. Numeración G1–G11, 1–33 y, para los temas propios del Consorcio, C1–C11.",
+  "bloques": [
+    {
+      "slug": "general",
+      "titulo": "Conocimientos generales",
+      "descripcion": "Primer ejercicio: test teórico",
+      "orden": 1,
+      "temas": [
+        {
+          "numero": 1,
+          "slug": "general-01-constitucion",
+          "titulo": "Constitución española de 1978",
+          "titulo_oficial": "La Constitución Española de 1978: Características y estructura. Título Preliminar: Principios generales. Título I. De los derechos y deberes fundamentales. Título VIII, la organización territorial del Estado."
+        },
+        {
+          "numero": 2,
+          "slug": "general-02-estatuto-cv",
+          "titulo": "Estatuto de Autonomía de la Comunitat Valenciana",
+          "titulo_oficial": "El Estatuto de Autonomía de la Comunitat Valenciana: Título I. La Comunitat Valenciana. Título VIII. La administración local."
+        },
+        {
+          "numero": 3,
+          "slug": "general-03-lbrl",
+          "titulo": "Ley de Bases del Régimen Local",
+          "titulo_oficial": "Ley 7/1985, de 2 de abril, reguladora de las Bases del Régimen Local: Título II. El Municipio. Capítulo II. Organización. Título II. Capítulo III. Competencias. Título III La Provincia. Capítulo I. Organización. Título III. Capítulo II. Competencias."
+        },
+        {
+          "numero": 4,
+          "slug": "general-04-regimen-local-cv",
+          "titulo": "Régimen local valenciano",
+          "titulo_oficial": "Ley 8/2010, del 23 de junio, de la Generalitat, de régimen local de la Comunitat Valenciana: Título I. Capítulo IV. Organización del gobierno y la administración de los municipios. Título I. Capítulo V. Competencias. Título II. La provincia."
+        },
+        {
+          "numero": 5,
+          "slug": "general-05-prl",
+          "titulo": "Prevención de Riesgos Laborales",
+          "titulo_oficial": "Prevención de riesgos Laborales: la Ley 31/1995, de 8 de noviembre: Capítulo I. Objeto, ámbito de aplicación y definiciones. Capítulo III. Derechos y obligaciones. Capítulo IV. Servicios de Prevención. Capítulo V. Consulta y participación de los trabajadores."
+        },
+        {
+          "numero": 6,
+          "slug": "general-06-trebep",
+          "titulo": "Estatuto Básico del Empleado Público",
+          "titulo_oficial": "Estatuto Básico del Empleado Público: Real Decreto legislativo 5/2015, de 30 de octubre: Título II. Clases de personal al servicio de las Administraciones Públicas. Título III. Derechos y deberes. Capítulos 1, 2 y 3. Código de Conducta de los empleados públicos. Título V. Ordenación de la actividad profesional. Título VI. Situaciones administrativas."
+        },
+        {
+          "numero": 7,
+          "slug": "general-07-funcion-publica-cv",
+          "titulo": "Función Pública Valenciana",
+          "titulo_oficial": "Ley 4/2021, de 16 de abril, de la Función Pública Valenciana: Título III. Personal al servicio de las administraciones públicas. Título IV. Estructura y ordenación del empleo público."
+        },
+        {
+          "numero": 8,
+          "slug": "general-08-incompatibilidades",
+          "titulo": "Incompatibilidades y responsabilidad",
+          "titulo_oficial": "Ley 53/1984, de 26 de diciembre, de incompatibilidades del personal al servicio de las Administraciones Públicas. La responsabilidad civil, penal y administrativa del empleado público en el ejercicio de sus funciones."
+        },
+        {
+          "numero": 9,
+          "slug": "general-09-fuentes-derecho",
+          "titulo": "Fuentes del derecho administrativo",
+          "titulo_oficial": "Derecho Administrativo: Las fuentes del derecho administrativo. La jerarquía de las fuentes. La ley. Las disposiciones del Ejecutivo con fuerza de ley: Decreto-ley y Decreto legislativo. El reglamento: concepto, clases y límites. Otras fuentes del derecho administrativo."
+        },
+        {
+          "numero": 10,
+          "slug": "general-10-hacienda",
+          "titulo": "Hacienda Pública",
+          "titulo_oficial": "Hacienda Pública y Administración Tributaria: El sistema fiscal español. Principios impositivos en la Constitución Española. Los principales impuestos y sus características. La Hacienda Pública Estatal, Autonómica y Local."
+        },
+        {
+          "numero": 11,
+          "slug": "general-11-informatica",
+          "titulo": "Informática básica",
+          "titulo_oficial": "Informática básica: Conceptos fundamentales de hardware y software. Sistemas de almacenamiento de datos. Sistemas Operativos. Procesadores de texto."
+        }
+      ]
+    },
+    {
+      "slug": "especifica",
+      "titulo": "Conocimientos específicos",
+      "descripcion": "Test teórico y supuesto práctico",
+      "orden": 2,
+      "temas": [
+        {
+          "numero": 1,
+          "slug": "especifica-01-geografia-cv",
+          "titulo": "Geografía de la Comunitat Valenciana",
+          "titulo_oficial": "Geografía de la Comunitat Valenciana. Relieve, vegetación, climatología, ríos y vías de comunicación. Distribución geográfica de los riesgos en la Comunitat Valenciana."
+        },
+        {
+          "numero": 2,
+          "slug": "especifica-02-servicios-bomberos-cv",
+          "titulo": "Servicios de bomberos de la Comunitat Valenciana",
+          "titulo_oficial": "Organización y funcionamiento de los Servicios de Bomberos de la Comunitat Valenciana. Zonas Operativas y Parques."
+        },
+        {
+          "numero": 3,
+          "slug": "especifica-03-ley-7-2011",
+          "titulo": "Ley 7/2011 de los SPEIS",
+          "titulo_oficial": "Ley 7/2011, de 1 de abril, de la Generalitat, de los Servicios de Prevención, Extinción de Incendios y Salvamento de la Comunitat Valenciana."
+        },
+        {
+          "numero": 4,
+          "slug": "especifica-04-cartografia-gps",
+          "titulo": "Cartografía y GPS",
+          "titulo_oficial": "Técnicas gráficas: cartografía, sistemas de proyección, curvas de nivel, mapas topográficos, sistemas de coordenadas, posicionamiento y orientación Sistemas de posicionamiento global GPS. Lectura e interpretación de mapas."
+        },
+        {
+          "numero": 5,
+          "slug": "especifica-05-unidades-medida",
+          "titulo": "Escalas y unidades de medida",
+          "titulo_oficial": "Escalas y unidades de medida: concepto, cálculo y sistema internacional de unidades de medida: superficie, volumen, fuerza, presión, trabajo, energía, potencia. Calor y temperatura. Aparatos de Medida"
+        },
+        {
+          "numero": 6,
+          "slug": "especifica-06-hidraulica",
+          "titulo": "Hidráulica",
+          "titulo_oficial": "Hidráulica: Características de los fluidos y conocimientos generales. Hidrostática e hidrodinámica. Instalaciones hidráulicas de extinción: pérdidas de carga y cálculo de instalaciones. Punto de funcionamiento de una instalación hidráulica. Bombas contra-incendios: generalidades y partes de una bomba contra incendios. Manejo y operación de bombas contra incendios: Aspiración y mecanismos de cebado. Cavitación. Material de achique: motobombas, electrobombas."
+        },
+        {
+          "numero": 7,
+          "slug": "especifica-07-comunicaciones",
+          "titulo": "Comunicaciones",
+          "titulo_oficial": "Comunicaciones: Conceptos Básicos. La Red de comunicaciones y emergencias de la Generalitat (Red COMDES). Bandas, frecuencias, grupos y conocimiento de los equipos fijos móviles y portátiles TETRA. Funcionamiento del centro de comunicaciones y control de los Servicios de Bomberos. Protocolos de movilización de recursos. Organización de las comunicaciones en los diferentes tipos de siniestros. Directriz Técnica de Comunicaciones en actuaciones ante incendios forestales."
+        },
+        {
+          "numero": 8,
+          "slug": "especifica-08-vehiculos",
+          "titulo": "Vehículos de bomberos",
+          "titulo_oficial": "Vehículos de los Servicios de Bomberos: Clasificación, Nomenclatura y características generales. Especificaciones y prestaciones de los vehículos. Dotación y distribución del parque móvil de los Servicios de Bomberos. La conducción de vehículos de emergencia. Seguridad Vial."
+        },
+        {
+          "numero": 9,
+          "slug": "especifica-09-equipamiento-operativo",
+          "titulo": "Equipamiento operativo",
+          "titulo_oficial": "Equipamiento operativo: Material de corte, separación, excarcelación, elevación y tracción (tráctel, cabestrante, cojines neumáticos, etc.). Material de iluminación y señalización (grupos electrógenos, focos, etc.). Material auxiliar. Herramientas y equipos. Motosierra: componentes y partes de la motosierra. Técnicas de corte con la motosierra. Procedimientos generales y específicos de trabajo con motosierras."
+        },
+        {
+          "numero": 10,
+          "slug": "especifica-10-epi-proteccion-respiratoria",
+          "titulo": "EPI y protección respiratoria",
+          "titulo_oficial": "Equipos de Protección Individual (EPI) utilizados en el ámbito urbano y forestal. Equipamiento individual contraincendios y equipos de protección química. Categorización, marcado CE y normativa de los Servicios de Bomberos sobre vestuario de intervención. Protección respiratoria: riesgos y equipos de protección respiratoria. Normas básicas de actuación con equipos de respiración autónoma."
+        },
+        {
+          "numero": 11,
+          "slug": "especifica-11-normas-prevencion",
+          "titulo": "Normas específicas de prevención",
+          "titulo_oficial": "Normas específicas en prevención de riesgos: Disposiciones mínimas de seguridad y salud para la utilización de los equipos de trabajo (Real Decreto 1215/1997, de 18 de julio, y Real Decreto 486/1997, de 14 de abril). Disposiciones mínimas de seguridad y salud relativas a la utilización por los trabajadores de equipos de protección individual (Real Decreto 773/1997, de 30 de mayo). Disposiciones mínimas en materia de señalización de seguridad y salud en el trabajo (Real Decreto 485/1997, de 14 de abril)."
+        },
+        {
+          "numero": 12,
+          "slug": "especifica-12-teoria-fuego",
+          "titulo": "Teoría del fuego",
+          "titulo_oficial": "La materia. Composición básica y estructura. Estados fundamentales de la materia. Cambios de estado de la materia. Teoría del fuego. Química y física del incendio. Tipos de combustión. Clasificación de los fuegos. Triángulo y tetraedro del fuego. Mecanismos de transmisión de calor. Productos de la combustión. Explosiones."
+        },
+        {
+          "numero": 13,
+          "slug": "especifica-13-agentes-instalaciones",
+          "titulo": "Agentes extintores e instalaciones",
+          "titulo_oficial": "Mecanismos de extinción: Agentes extintores. Extintores portátiles de incendios. Hidrantes, BIEs y columna seca. Sistemas de detección y extinción automática de incendios: componentes básicos de las instalaciones. Real Decreto 1942/1993, de 5 de noviembre, por el que se aprueba el Reglamento de instalaciones de protección contra incendios (RIPCI) - Apéndice I. Equipos de extinción de agua y espuma. Instalaciones con tendidos de mangueras. Nociones básicas sobre cálculo de tendidos."
+        },
+        {
+          "numero": 14,
+          "slug": "especifica-14-incendios-interior",
+          "titulo": "Incendios de interior",
+          "titulo_oficial": "Incendios de interior. Desarrollo. Influencia del combustible y del recinto. Riesgos del trabajo en incendios de interior. Influencia de la aplicación de agua, de la ventilación y de la presurización de recintos. Flashover, Backdraft, Explosión de gases de incendio. Técnicas de intervención en incendios de interior. Métodos de extinción. Técnicas manejo de las lanzas."
+        },
+        {
+          "numero": 15,
+          "slug": "especifica-15-incendios-urbanos",
+          "titulo": "Incendios urbanos",
+          "titulo_oficial": "Intervención en incendios urbanos: Sistemática general de actuación. Buceo en humo: búsqueda y orientación en interiores."
+        },
+        {
+          "numero": 16,
+          "slug": "especifica-16-incendios-industriales",
+          "titulo": "Incendios industriales",
+          "titulo_oficial": "Incendios industriales: Tipos de establecimientos industriales. Niveles de protección. Características de los incendios industriales. Uso de espumas. Técnicas de intervención en incendios industriales."
+        },
+        {
+          "numero": 17,
+          "slug": "especifica-17-incendios-tuneles",
+          "titulo": "Incendios en túneles",
+          "titulo_oficial": "Incendios en túneles. Características de los túneles. Características específicas de los incendios en túneles. Técnicas de intervención."
+        },
+        {
+          "numero": 18,
+          "slug": "especifica-18-ventilacion",
+          "titulo": "Ventilación de incendios",
+          "titulo_oficial": "Ventilación de incendios. Principios básicos y métodos de ventilación. Equipos de ventilación de los Servicios de Bomberos."
+        },
+        {
+          "numero": 19,
+          "slug": "especifica-19-incendio-forestal",
+          "titulo": "Incendio forestal",
+          "titulo_oficial": "Incendio forestal: Características. Bases del comportamiento del fuego forestal. Técnicas de ataque y extinción. Herramientas y equipos. Medios terrestres y aéreos. Seguridad del personal durante las operaciones de extinción de incendios forestales: identificación de las situaciones de riesgo, protocolo OCELA."
+        },
+        {
+          "numero": 20,
+          "slug": "especifica-20-rescate-altura",
+          "titulo": "Rescates en altura",
+          "titulo_oficial": "Rescates en altura. Normativa de los trabajos en altura. Principios básicos del trabajo en altura. Materiales y equipo de protección personal frente caídas en altura. Cuerdas, nudos y sistemas de seguridad y anclaje. Trauma de suspensión o síndrome del arnés. Acceso mediante cuerda: la doble cuerda. Los sistemas de anclaje de seguridad. Procedimientos de actuación."
+        },
+        {
+          "numero": 21,
+          "slug": "especifica-21-rescate-trafico",
+          "titulo": "Rescates en accidentes de tráfico",
+          "titulo_oficial": "Rescates en accidentes de tráfico. Tipos de accidentes. Tipos de vehículos y tipos de energía motriz. Elemento de seguridad activa y pasiva en los vehículos. Los vehículos híbridos. La intervención en accidentes de tráfico. Herramientas, técnicas y equipos de excarcelación. Maniobras básicas de excarcelación. Procedimientos de actuación."
+        },
+        {
+          "numero": 22,
+          "slug": "especifica-22-otros-rescates",
+          "titulo": "Rescates acuáticos y con animales",
+          "titulo_oficial": "Otros rescates: en ríos, riadas e inundaciones. Maniobras de salvamento en entornos acuáticos. Rescate y actuación en presencia de animales: animales domésticos y animales salvajes. Pautas de actuación con animales. Himenópteros: equipos y materiales. Procedimientos de actuación en enjambres."
+        },
+        {
+          "numero": 23,
+          "slug": "especifica-23-ascensores",
+          "titulo": "Ascensores y maquinaria pesada",
+          "titulo_oficial": "Liberación en ascensores y maquinaria pesada. Tipología y características de los ascensores. Procedimiento rescate personas atrapadas en ascensores y escaleras mecánicas."
+        },
+        {
+          "numero": 24,
+          "slug": "especifica-24-sanitarias",
+          "titulo": "Intervenciones sanitarias",
+          "titulo_oficial": "Intervenciones sanitarias en emergencias. Soporte vital: Valoración primaria y secundaria del paciente, y soporte vital básico en adultos y niños. Urgencias traumáticas: Atención inicial al politraumatizado, traumatismos, heridas y lesiones de tejidos blandos, movilización e inmovilización, grandes emergencias y catástrofes, TRIAGE. Reanimación cardiopulmonar y desfibrilación."
+        },
+        {
+          "numero": 25,
+          "slug": "especifica-25-psicologia",
+          "titulo": "Psicología de emergencias",
+          "titulo_oficial": "Psicología de emergencias: primeros auxilios psicológicos. Estrategias y pautas generales de actuación en el proceso de atención a las víctimas. Principios básicos de comunicación durante el rescate. Intervención con suicidas."
+        },
+        {
+          "numero": 26,
+          "slug": "especifica-26-edificacion",
+          "titulo": "Edificaciones e instalaciones",
+          "titulo_oficial": "Edificaciones e instalaciones. Conceptos de física aplicados a la edificación. Esfuerzos/tensiones. Sistemas constructivos. Elementos estructurales. Elementos complementarios de la edificación: Cubiertas y Cerramientos Exteriores. Valoración e inspección de edificios: Lectura de la patología, relación causa efecto, síntomas. Patologías accidentales: Incendio, sismos."
+        },
+        {
+          "numero": 27,
+          "slug": "especifica-27-cte-db-si",
+          "titulo": "CTE DB-SI",
+          "titulo_oficial": "Código Técnico de la Edificación - DBSI: Evacuación de ocupantes. Instalaciones de protección contra incendios. Intervención de los bomberos. Resistencia al fuego de la estructura."
+        },
+        {
+          "numero": 28,
+          "slug": "especifica-28-sistemas-pci",
+          "titulo": "Sistemas de protección contra incendios",
+          "titulo_oficial": "Extintores portátiles, hidrantes, BIE'S. Sistemas de detección y extinción de incendios: detectores, tipos y principios de funcionamiento, tipos, características básicas y funcionalidad de los distintos componentes de una instalación de rociadores automáticos de agua, columnas secas."
+        },
+        {
+          "numero": 29,
+          "slug": "especifica-29-patologia-apeos",
+          "titulo": "Patología, apeos y estructuras colapsadas",
+          "titulo_oficial": "Patología y lesiones de la edificación. Apeos y apuntalamientos. Saneamiento fachadas y consolidación de construcciones. Derrumbamiento y hundimiento de edificaciones. Salvamento y desescombro: búsqueda y rescate de personas sepultadas. Técnicas de intervención en estructuras colapsadas: herramientas y equipos."
+        },
+        {
+          "numero": 30,
+          "slug": "especifica-30-riesgo-electrico",
+          "titulo": "Riesgo eléctrico",
+          "titulo_oficial": "Riesgo eléctrico. Conceptos básicos sobre electricidad. Redes eléctricas. Componentes de las instalaciones eléctricas en alta y baja tensión. Medidas de seguridad con riesgo eléctrico. Efectos de la electricidad en el organismo. Normativa. Procedimiento de intervención con presencia de tensión eléctrica. Herramientas y materiales de trabajo eléctrico."
+        },
+        {
+          "numero": 31,
+          "slug": "especifica-31-materias-peligrosas",
+          "titulo": "Materias peligrosas",
+          "titulo_oficial": "Materias peligrosas: clasificación de las materias peligrosas. Señalización e identificación de materias peligrosas. Intervención en siniestros con materias peligrosas: conceptos básicos de físicas y química relacionados con las materias peligrosas. Procedimiento básico de intervención frente a accidentes en el transporte de mercancías peligrosas. Mitigación de accidentes con materias peligrosas. Niveles de protección personal. Descontaminación e impacto medioambiental."
+        },
+        {
+          "numero": 32,
+          "slug": "especifica-32-riesgo-radiologico",
+          "titulo": "Riesgo radiológico",
+          "titulo_oficial": "Riesgo radiológico: Conceptos básicos sobre protección radiológica. Equipos de detección y medida de la radiación en emergencias nucleares. Principios básicos de intervención."
+        },
+        {
+          "numero": 33,
+          "slug": "especifica-33-gases-combustibles",
+          "titulo": "Gases combustibles",
+          "titulo_oficial": "Instalaciones de gases combustibles. Propiedades físico-químicas de los gases combustibles. Redes de transporte y distribución de gas natural. Intervención ante emergencias de gas natural. Instalaciones de GLP: botellas y depósitos fijos. Emergencias que involucren GLP. Equipos de detección y medida."
+        }
+      ]
+    },
+    {
+      "slug": "propios",
+      "titulo": "Temas propios del Consorcio",
+      "descripcion": "Primer ejercicio: test teórico",
+      "orden": 3,
+      "temas": [
+        {
+          "numero": 1,
+          "slug": "propios-01-estatutos",
+          "titulo": "Estatutos del CPBA",
+          "titulo_oficial": "Estatutos del Consorcio Provincial para el SPEIS de Alicante."
+        },
+        {
+          "numero": 2,
+          "slug": "propios-02-organizacion",
+          "titulo": "Organización y estructura del CPBA",
+          "titulo_oficial": "Consorcio Provincial para el SPEIS de Alicante. Organización (territorial) y Estructura (Organizativa y Funcional)."
+        },
+        {
+          "numero": 3,
+          "slug": "propios-03-geografia-alicante",
+          "titulo": "Geografía de la provincia de Alicante",
+          "titulo_oficial": "Geografía de la Provincia de Alicante. Relieve, vegetación, climatología, ríos y vías de comunicación."
+        },
+        {
+          "numero": 4,
+          "slug": "propios-04-epi-cpba",
+          "titulo": "EPI del CPBA",
+          "titulo_oficial": "Equipos de protección individual del Consorcio Provincial para el SPEIS de Alicante."
+        },
+        {
+          "numero": 5,
+          "slug": "propios-05-vestuario-epi",
+          "titulo": "Normalización de vestuario y EPI",
+          "titulo_oficial": "Procedimiento Normalización del Vestuario y Equipos de Protección Individual"
+        },
+        {
+          "numero": 6,
+          "slug": "propios-06-trabajos-altura",
+          "titulo": "Procedimiento de trabajos en altura",
+          "titulo_oficial": "Procedimiento de trabajos en altura"
+        },
+        {
+          "numero": 7,
+          "slug": "propios-07-escaleras",
+          "titulo": "Escaleras portátiles",
+          "titulo_oficial": "Procedimiento escaleras portátiles. Instrucción de trabajo escaleras portátiles."
+        },
+        {
+          "numero": 8,
+          "slug": "propios-08-tension-electrica",
+          "titulo": "Intervención con tensión eléctrica",
+          "titulo_oficial": "Procedimiento de intervención con presencia de tensión eléctrica del Consorcio Provincial para el SPEIS de Alicante."
+        },
+        {
+          "numero": 9,
+          "slug": "propios-09-seguridad-cabina",
+          "titulo": "Seguridad en cabina",
+          "titulo_oficial": "Procedimiento de Seguridad en Cabina del Consorcio Provincial para el SPEIS de Alicante."
+        },
+        {
+          "numero": 10,
+          "slug": "propios-10-enjambres",
+          "titulo": "Intervención en enjambres",
+          "titulo_oficial": "Sistemática de intervención en enjambres del Consorcio Provincial para el SPEIS de Alicante."
+        },
+        {
+          "numero": 11,
+          "slug": "propios-11-prosafety",
+          "titulo": "ProSafety nivel 1",
+          "titulo_oficial": "Manual usuario Prosafety nivel 1."
+        }
+      ]
+    }
+  ]
+}

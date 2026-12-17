@@ -4,7 +4,7 @@ import { buttonVariants } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
 
 export const metadata: Metadata = {
-  title: 'Página no encontrada — CEIS Murcia',
+  title: 'Página no encontrada',
   robots: { index: false },
 }
 
@@ -12,24 +12,21 @@ export default function NotFound() {
   return (
     <div className="flex min-h-[calc(100vh-4rem)] items-center justify-center px-4 py-16">
       <div className="max-w-md text-center">
-        <p className="mb-2 font-mono text-sm font-semibold text-[hsl(15,85%,50%)]">Error 404</p>
-        <h1 className="mb-4 text-3xl font-bold tracking-tight">Página no encontrada</h1>
+        <p className="mb-2 font-mono text-sm font-semibold text-acento-texto">Error 404</p>
+        <h1 className="mb-4 font-heading text-3xl font-black tracking-tight text-titulo uppercase">Página no encontrada</h1>
         <p className="mb-8 text-muted-foreground">
           La página que buscas no existe o ya no está disponible. Comprueba la dirección o vuelve
-          al temario.
+          al inicio.
         </p>
         <div className="flex flex-wrap justify-center gap-3">
           <Link
-            href="/temas"
+            href="/"
             className={cn(
               buttonVariants({ size: 'lg' }),
-              'bg-[hsl(15,85%,50%)] [a]:hover:bg-[hsl(15,85%,42%)] text-white px-6'
+              'bg-acento text-acento-foreground [a]:hover:bg-acento/90 px-6'
             )}
           >
-            Ir al temario
-          </Link>
-          <Link href="/" className={cn(buttonVariants({ size: 'lg', variant: 'outline' }), 'px-6')}>
-            Volver al inicio
+            Elegir oposición
           </Link>
         </div>
       </div>

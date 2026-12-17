@@ -7,8 +7,9 @@ import { toast } from 'sonner'
 import { VIEWER_LIMITS } from '@/lib/schemas'
 import { useTemaVisit, useViewerStore, type DrawingTool } from '@/store/viewer-store'
 import type { Stroke } from '@/types/database'
-import { errorDetail, jsonOrThrow, readApiError } from './api-error'
+import { errorDetail } from '@/lib/supabase/errors'
 import { byteLength, registerUnloadSave, UNLOAD_PRIORITY } from './unload-saver'
+import { drawingSave, fetchStrokes, saveStrokes } from './viewer-data'
 
 interface DrawingCanvasProps {
   temaId: number
@@ -57,9 +58,9 @@ function applyToolStyle(
   ctx.lineCap = 'round'
 }
 
-// ── Límites del servidor (VIEWER_LIMITS) ──────────────────────────────────────
+// ── Límites (VIEWER_LIMITS; la base de datos tiene los mismos en CHECK) ───────
 
-/** Margen bajo el tope de cuerpo del servidor (4 MB). */
+/** Margen bajo el tope de tamaño del dibujo de un tema (4 MB de JSON). */
 const MAX_BODY_BYTES = VIEWER_LIMITS.maxBodyBytes - 64 * 1024
 
 const FULL_DRAWING_TEXT = 'Has llegado al máximo de dibujo que se puede guardar en este tema.'
@@ -73,14 +74,27 @@ function roundCoord(value: number): number {
   return Math.round(value * 10) / 10
 }
 
-/** Redondea también las coordenadas de trazos antiguos al serializar. */
-function compactReplacer(key: string, value: unknown) {
-  return (key === 'x' || key === 'y') && typeof value === 'number' ? roundCoord(value) : value
+/**
+ * Versión compacta de un trazo: coordenadas con 1 decimal. Los trazos nuevos
+ * ya nacen así; esto redondea los antiguos al guardarlos. Los trazos no se
+ * mutan, así que se cachean.
+ */
+const compactCache = new WeakMap<Stroke, Stroke>()
+function compactStroke(stroke: Stroke): Stroke {
+  let compact = compactCache.get(stroke)
+  if (!compact) {
+    compact = {
+      ...stroke,
+      points: stroke.points.map((p) => ({ x: roundCoord(p.x), y: roundCoord(p.y) })),
+    }
+    compactCache.set(stroke, compact)
+  }
+  return compact
 }
 
-/** Cuerpo del PUT de dibujos (siempre compacto). */
-function serializeStrokes(strokes: Stroke[]): string {
-  return JSON.stringify({ strokes }, compactReplacer)
+/** Lo que se guarda (siempre compacto). */
+function compactStrokes(strokes: Stroke[]): Stroke[] {
+  return strokes.map(compactStroke)
 }
 
 /** Bytes de cada trazo serializado (los trazos no se mutan: se cachean). */
@@ -88,7 +102,7 @@ const strokeBytesCache = new WeakMap<Stroke, number>()
 function strokeBytes(stroke: Stroke): number {
   let bytes = strokeBytesCache.get(stroke)
   if (bytes === undefined) {
-    bytes = byteLength(JSON.stringify(stroke, compactReplacer))
+    bytes = byteLength(JSON.stringify(compactStroke(stroke)))
     strokeBytesCache.set(stroke, bytes)
   }
   return bytes
@@ -98,7 +112,7 @@ function totalPoints(strokes: Stroke[]): number {
   return strokes.reduce((n, s) => n + s.points.length, 0)
 }
 
-/** Tamaño exacto de `serializeStrokes(strokes)`: {"strokes":[a,b,…]} */
+/** Tamaño del JSON de los trazos guardados: {"strokes":[a,b,…]} */
 function bodyBytes(strokes: Stroke[]): number {
   const separators = Math.max(0, strokes.length - 1)
   return '{"strokes":[]}'.length + separators + strokes.reduce((n, s) => n + strokeBytes(s), 0)
@@ -144,10 +158,6 @@ function warnDrawingLimit(reason: string, outcome: LimitOutcome) {
     id: 'drawing-limit',
     description: parts.filter(Boolean).join(' '),
   })
-}
-
-function drawingUrl(temaId: number) {
-  return `/api/drawings/${temaId}`
 }
 
 interface PendingDrawing {
@@ -230,15 +240,7 @@ export function DrawingCanvas({ temaId, canAnnotate }: DrawingCanvasProps) {
   // pendiente nunca acabe en otro tema.
   const debouncedSave = useDebouncedCallback((id: number, toSave: Stroke[]) => {
     pendingRef.current = null
-    fetch(drawingUrl(id), {
-      method: 'PUT',
-      headers: { 'Content-Type': 'application/json' },
-      body: serializeStrokes(toSave),
-    })
-      .then(async (r) => {
-        if (!r.ok) throw await readApiError(r)
-      })
-      .catch((error: unknown) =>
+    saveStrokes(id, compactStrokes(toSave)).catch((error: unknown) =>
         toast.error('Error al guardar el dibujo', {
           id: 'drawing-save-error',
           description: errorDetail(error),
@@ -251,14 +253,13 @@ export function DrawingCanvas({ temaId, canAnnotate }: DrawingCanvasProps) {
     if (!canAnnotate) return
     let cancelled = false
     loadedTemaRef.current = null
-    fetch(drawingUrl(temaId))
-      .then((r) => jsonOrThrow<{ strokes?: Stroke[] | null }>(r))
-      .then((data) => {
+    fetchStrokes(temaId)
+      .then((loaded) => {
         if (cancelled) return
         // Lo que llega del servidor manda: fuera cualquier guardado programado antes.
         debouncedSave.cancel()
         pendingRef.current = null
-        loadStrokes(temaId, Array.isArray(data?.strokes) ? data.strokes : [])
+        loadStrokes(temaId, loaded)
         loadedTemaRef.current = temaId
       })
       .catch((error: unknown) => {
@@ -291,7 +292,11 @@ export function DrawingCanvas({ temaId, canAnnotate }: DrawingCanvasProps) {
       peek: () => {
         const pending = pendingRef.current
         if (!pending) return null
-        return { url: drawingUrl(pending.temaId), body: serializeStrokes(pending.strokes) }
+        try {
+          return drawingSave(pending.temaId, compactStrokes(pending.strokes))
+        } catch {
+          return null // Sin sesión ya no se puede guardar.
+        }
       },
       markSent: (result) => {
         pendingRef.current = null

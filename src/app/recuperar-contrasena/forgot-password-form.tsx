@@ -5,8 +5,13 @@ import Link from 'next/link'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { MailCheck } from 'lucide-react'
-import { forgotPasswordSchema, type ForgotPasswordInput } from '@/app/auth/schemas'
-import { forgotPasswordAction } from '@/app/actions/auth'
+import { forgotPasswordSchema, type ForgotPasswordInput } from '@/lib/auth/schemas'
+import { authErrorText, SERVICE_UNAVAILABLE } from '@/lib/auth/auth-errors'
+import { getSupabase } from '@/lib/supabase/client'
+import { absoluteUrl } from '@/lib/site'
+
+/** Adonde lleva el enlace del correo (debe estar en "Redirect URLs" de Supabase). */
+const RESET_PASSWORD_PATH = '/restablecer-contrasena/'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -27,16 +32,27 @@ export function ForgotPasswordForm() {
 
   function onSubmit(data: ForgotPasswordInput) {
     setServerError(null)
-    const formData = new FormData()
-    formData.set('email', data.email)
-
     startTransition(async () => {
-      const result = await forgotPasswordAction(formData)
-      if (!result) return
-      if ('error' in result) {
-        setServerError(result.error)
-      } else {
-        setSentMessage(result.message)
+      const supabase = getSupabase()
+      // Sin URL pública no hay a dónde mandar el enlace: no se envía el correo.
+      const redirectTo = absoluteUrl(RESET_PASSWORD_PATH)
+      if (!supabase || !redirectTo) {
+        setServerError(SERVICE_UNAVAILABLE)
+        return
+      }
+      try {
+        const { error } = await supabase.auth.resetPasswordForEmail(data.email, { redirectTo })
+        // Mismo mensaje exista o no la cuenta, para no revelar qué correos
+        // están registrados. Solo se avisa de lo que el usuario puede arreglar.
+        if (error && (error.status === 429 || error.status === undefined || error.status >= 500)) {
+          setServerError(authErrorText(error, SERVICE_UNAVAILABLE))
+          return
+        }
+        setSentMessage(
+          `Si existe una cuenta con ${data.email}, recibirás un correo con un enlace para crear una contraseña nueva. Ábrelo en este mismo navegador.`,
+        )
+      } catch (error) {
+        setServerError(authErrorText(error, SERVICE_UNAVAILABLE))
       }
     })
   }
@@ -47,14 +63,14 @@ export function ForgotPasswordForm() {
         {sentMessage ? (
           <>
             <CardHeader className="text-center">
-              <MailCheck className="mx-auto mb-2 h-10 w-10 text-[hsl(15,85%,50%)]" aria-hidden="true" />
+              <MailCheck className="mx-auto mb-2 h-10 w-10 text-acento-texto" aria-hidden="true" />
               <CardTitle className="text-2xl">Revisa tu correo</CardTitle>
             </CardHeader>
             <CardContent className="space-y-4 text-center text-sm text-muted-foreground">
               <p role="status">{sentMessage}</p>
               <p>Si no lo ves en unos minutos, mira en la carpeta de spam o correo no deseado.</p>
               <p>
-                <Link href="/login" className="font-medium text-[hsl(15,85%,50%)] hover:underline">
+                <Link href="/login/" className="font-medium text-acento-texto hover:underline">
                   Volver a iniciar sesión
                 </Link>
               </p>
@@ -99,7 +115,7 @@ export function ForgotPasswordForm() {
 
                 <Button
                   type="submit"
-                  className="w-full bg-[hsl(15,85%,50%)] hover:bg-[hsl(15,85%,42%)] text-white"
+                  className="w-full bg-acento text-acento-foreground hover:bg-acento/90"
                   disabled={isPending}
                   aria-busy={isPending}
                 >
@@ -109,7 +125,7 @@ export function ForgotPasswordForm() {
 
               <p className="mt-6 text-center text-sm text-muted-foreground">
                 ¿Te has acordado?{' '}
-                <Link href="/login" className="font-medium text-[hsl(15,85%,50%)] hover:underline">
+                <Link href="/login/" className="font-medium text-acento-texto hover:underline">
                   Iniciar sesión
                 </Link>
               </p>

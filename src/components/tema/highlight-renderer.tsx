@@ -17,11 +17,15 @@ import { useViewerStore } from '@/store/viewer-store'
 import {
   HIGHLIGHT_COLORS,
   HIGHLIGHT_COLOR_LABELS,
+  HIGHLIGHT_COLOR_MEANINGS,
   HIGHLIGHT_COLOR_ORDER,
+  highlightColorTitle,
+  isHighlightColor,
   type HighlightColor,
 } from './highlight-colors'
 import type { Annotation } from '@/types/database'
-import { errorDetail, isNotFound, jsonOrThrow, readApiError } from './api-error'
+import { errorDetail, isNotFound } from '@/lib/supabase/errors'
+import { deleteAnnotation, updateAnnotation as saveAnnotationPatch } from './viewer-data'
 
 /*
  * Subrayados con solapamiento por "mezcla óptica".
@@ -91,7 +95,7 @@ function renderMarks(text: string, active: ValidHighlight[], state: WalkState): 
   let node: ReactNode = text
   for (let d = active.length - 1; d >= 0; d--) {
     const h = active[d]
-    const color = (h.color ?? 'yellow') as HighlightColor
+    const color: HighlightColor = isHighlightColor(h.color) ? h.color : 'yellow'
     // Solo el <mark> más interno (subrayado más reciente) es interactivo, y
     // nunca dentro de un enlace.
     const isButton = d === active.length - 1 && !state.inInteractive
@@ -102,7 +106,7 @@ function renderMarks(text: string, active: ValidHighlight[], state: WalkState): 
         data-highlight-color={color}
         className="highlight-mark"
         style={{ backgroundColor: HIGHLIGHT_COLORS[color] }}
-        {...(isButton ? MARK_BUTTON_PROPS : {})}
+        {...(isButton ? { ...MARK_BUTTON_PROPS, title: `Editar subrayado (${HIGHLIGHT_COLOR_MEANINGS[color].toLowerCase()})` } : {})}
       >
         {node}
       </mark>
@@ -265,13 +269,8 @@ export function HighlightEditor({
     const id = highlight.id
     onClose()
     try {
-      const res = await fetch(`/api/annotations/${id}`, {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ color }),
-      })
-      const data = await jsonOrThrow<{ annotation?: Annotation }>(res)
-      updateAnnotation(id, data.annotation ?? { color })
+      const annotation = await saveAnnotationPatch(id, { color })
+      updateAnnotation(id, annotation)
     } catch (error) {
       if (isNotFound(error)) {
         // Ya no existe (borrado desde otro dispositivo): se quita de la vista.
@@ -290,15 +289,10 @@ export function HighlightEditor({
     const id = highlight.id
     onClose()
     try {
-      const res = await fetch(`/api/annotations/${id}`, { method: 'DELETE' })
-      if (!res.ok) throw await readApiError(res)
+      // Si ya estaba borrado, no hay error: el resultado es el que se quería.
+      await deleteAnnotation(id)
       removeAnnotation(id)
     } catch (error) {
-      // Un 404 es que ya estaba borrado: el resultado es el que se quería.
-      if (isNotFound(error)) {
-        removeAnnotation(id)
-        return
-      }
       toast.error('Error al eliminar el subrayado', { description: errorDetail(error) })
     }
   }
@@ -332,7 +326,8 @@ export function HighlightEditor({
                 onClick={() => void handleColorChange(c)}
                 className="size-6 rounded-full border border-border transition-transform hover:scale-110 focus-visible:ring-2 focus-visible:ring-ring aria-pressed:ring-2 aria-pressed:ring-foreground/60"
                 style={{ backgroundColor: HIGHLIGHT_COLORS[c] }}
-                aria-label={`Cambiar a ${HIGHLIGHT_COLOR_LABELS[c]}`}
+                title={highlightColorTitle(c)}
+                aria-label={`Cambiar a ${HIGHLIGHT_COLOR_LABELS[c]} (${HIGHLIGHT_COLOR_MEANINGS[c].toLowerCase()})`}
                 aria-pressed={highlight?.color === c}
               />
             ))}

@@ -1,0 +1,130 @@
+{
+  "formato": 1,
+  "oposicion": {
+    "slug": "aena",
+    "nombre": "Bombero/a de AENA",
+    "organismo": "Aena S.M.E., S.A. — Servicio de Salvamento y Extinción de Incendios (SSEI)",
+    "descripcion": "Técnico/a de Equipamiento y Salvamento (IC10). Programa de selección de 2026.",
+    "orden": 3,
+    "estado": "en_preparacion"
+  },
+  "fuente": "Aena, Programa de Selección de la ocupación IC10 (2026), parte teórica y prueba de inglés. AENA no numera temas: cada unidad es un capítulo, un documento o una norma.",
+  "bloques": [
+    {
+      "slug": "curso-basico",
+      "titulo": "Curso Básico de Bomberos/as de Nuevo Ingreso",
+      "descripcion": "Prueba general: test teórico",
+      "orden": 1,
+      "temas": [
+        {
+          "numero": 1,
+          "slug": "curso-basico-01-fuego-agentes",
+          "titulo": "Tecnología del fuego y agentes extintores",
+          "titulo_oficial": "Curso Básico de Bomberos/as de Nuevo Ingreso: Teórico. Capítulo 1: Tecnología del Fuego y Agentes extintores."
+        },
+        {
+          "numero": 2,
+          "slug": "curso-basico-02-sistemas-extincion",
+          "titulo": "Sistemas y medios manuales de extinción",
+          "titulo_oficial": "Curso Básico de Bomberos/as de Nuevo Ingreso: Teórico. Capítulo 2: Sistemas y medios manuales de extinción."
+        },
+        {
+          "numero": 3,
+          "slug": "curso-basico-03-vehiculos-ssei",
+          "titulo": "Vehículos SSEI para aeronaves",
+          "titulo_oficial": "Curso Básico de Bomberos/as de Nuevo Ingreso: Teórico. Capítulo 3: Vehículos de SSEI para aeronaves."
+        },
+        {
+          "numero": 4,
+          "slug": "curso-basico-04-equipos-proteccion",
+          "titulo": "Equipos de protección",
+          "titulo_oficial": "Curso Básico de Bomberos/as de Nuevo Ingreso: Teórico. Capítulo 4: Equipos de Protección"
+        },
+        {
+          "numero": 5,
+          "slug": "curso-basico-05-aeronaves",
+          "titulo": "Familiarización con las aeronaves",
+          "titulo_oficial": "Curso Básico de Bomberos/as de Nuevo Ingreso: Teórico. Capítulo 5: Familiarización con las aeronaves."
+        },
+        {
+          "numero": 6,
+          "slug": "curso-basico-06-excarcelacion-rescate",
+          "titulo": "Excarcelación y rescate",
+          "titulo_oficial": "Curso Básico de Bomberos/as de Nuevo Ingreso: Teórico. Capítulo 6: Equipos de excarcelación y rescate."
+        },
+        {
+          "numero": 7,
+          "slug": "curso-basico-07-aeropuerto",
+          "titulo": "Familiarización con el aeropuerto",
+          "titulo_oficial": "Curso Básico de Bomberos/as de Nuevo Ingreso: Teórico. Capítulo 7: Familiarización con el aeropuerto."
+        },
+        {
+          "numero": 8,
+          "slug": "curso-basico-08-comunicaciones",
+          "titulo": "Comunicaciones",
+          "titulo_oficial": "Curso Básico de Bomberos/as de Nuevo Ingreso: Teórico. Capítulo 8: Comunicaciones."
+        },
+        {
+          "numero": 9,
+          "slug": "curso-basico-09-categoria-ssei",
+          "titulo": "Categoría SSEI: técnicas y tácticas",
+          "titulo_oficial": "Curso Básico de Bomberos/as de Nuevo Ingreso: Teórico. Capítulo 9: Categoría SSEI, nivel de protección: Técnicas y Tácticas."
+        },
+        {
+          "numero": 10,
+          "slug": "curso-basico-10-mercancias-peligrosas",
+          "titulo": "Mercancías peligrosas y tanques",
+          "titulo_oficial": "Curso Básico de Bomberos/as de Nuevo Ingreso: Teórico. Capítulo 10: Mercancías peligrosas y tanques de almacenamiento."
+        }
+      ]
+    },
+    {
+      "slug": "oaci",
+      "titulo": "Manual OACI 9137",
+      "descripcion": "Prueba general: test teórico",
+      "orden": 2,
+      "temas": [
+        {
+          "numero": 1,
+          "slug": "oaci-01-doc-9137",
+          "titulo": "OACI Doc 9137: salvamento y emergencias",
+          "titulo_oficial": "Manual de Servicios de Aeropuertos, Documento 9137-AN/898 (OACI): Capítulos 2, 8 y 12 de la Parte I, «Salvamento y Extinción de Incendios», y Capítulo 9 de la Parte VII, «Planificación de Emergencia en los Aeropuertos»."
+        }
+      ]
+    },
+    {
+      "slug": "igualdad",
+      "titulo": "Igualdad y violencia de género",
+      "descripcion": "Prueba general: test teórico",
+      "orden": 3,
+      "temas": [
+        {
+          "numero": 1,
+          "slug": "igualdad-01-lo-3-2007",
+          "titulo": "Ley Orgánica 3/2007 de igualdad",
+          "titulo_oficial": "Ley Orgánica 3/2007, de 22 de marzo, para la Igualdad efectiva de mujeres y hombres (texto consolidado)."
+        },
+        {
+          "numero": 2,
+          "slug": "igualdad-02-lo-1-2004",
+          "titulo": "Ley Orgánica 1/2004 de violencia de género",
+          "titulo_oficial": "Ley Orgánica 1/2004, de 28 de diciembre, de Medidas de Protección Integral contra la Violencia de Género (texto consolidado)."
+        }
+      ]
+    },
+    {
+      "slug": "ingles",
+      "titulo": "Inglés aeronáutico",
+      "descripcion": "Prueba de inglés (puntúa, no elimina)",
+      "orden": 4,
+      "temas": [
+        {
+          "numero": 1,
+          "slug": "ingles-01-fraseologia",
+          "titulo": "Fraseología aeronáutica",
+          "titulo_oficial": "Fraseología, Anexo V del Real Decreto 1180/2018, de 21 de septiembre."
+        }
+      ]
+    }
+  ]
+}

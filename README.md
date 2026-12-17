@@ -1,181 +1,194 @@
-# CEIS Murcia — Plataforma de Preparación de Oposiciones
+# Oposición Bombero/a — Temario de estudio
 
-Plataforma web de estudio para opositores a bombero/a del Consorcio de Extinción de Incendios y Salvamento de la Región de Murcia (CEIS Murcia). El catálogo tiene 40 temas (Parte General, 15; Parte Específica, 25), de los que hoy hay dos redactados en MDX. Incluye cuentas de usuario, control de acceso por rol (`free` / `premium`), modo oscuro y un visor de temas con subrayados, notas, dibujo a mano alzada, resumen propio y progreso de lectura.
+Web de estudio para opositores a bombero/a. Al entrar se elige la oposición:
+
+| Oposición | Estado |
+| --- | --- |
+| Consorcio (CEIS Murcia) | Disponible: es la única con temas |
+| Alicante (Consorcio Provincial de Bomberos) | En preparación |
+| AENA (bomberos de aeropuerto) | En preparación |
+
+Cada oposición tiene su temario agrupado por bloques. Cada tema se lee en un visor con subrayados de colores, notas por párrafo, dibujo a mano alzada, resumen propio, progreso de lectura y el interruptor «aprendido».
+
+La web es **estática** (solo HTML, CSS y JavaScript) y se publica en **GitHub Pages**. Todo lo dinámico lo hace el navegador directamente contra **Supabase**: la sesión, el temario, los datos del visor y el contenido de los temas.
+
+## Cómo funciona
+
+- **Temario público, contenido privado.** El listado de oposiciones, bloques y temas está en tablas de Supabase de lectura pública. El contenido de cada tema **no está en este repositorio** (que es público): es un JSON en el bucket privado `temas-privados` de Supabase Storage, y solo lo puede descargar una sesión con permiso para ese tema (`puede_leer_tema`).
+- **Una sola cuenta.** Hoy no hay registro ni pagos. Existe una única cuenta, creada a mano en Supabase con el registro desactivado y con `profiles.role = 'premium'`. Ver [Puesta en marcha del Supabase real](#puesta-en-marcha-del-supabase-real-en-orden).
+- **Datos del visor con RLS.** Subrayados, notas, dibujos, resumen y progreso se leen y guardan directamente en las tablas `annotations`, `drawings`, `summaries` y `progress`. Las políticas RLS de Supabase limitan cada fila a su dueño y a los temas que puede leer.
+- **Preparada para crecer.** Con `NEXT_PUBLIC_REGISTRO_ABIERTO=true` la página `/register` muestra el formulario de alta. El control de acceso por rol (`free` / `premium`) ya existe. La versión con servidor de la ronda 1 (API, Server Actions, proxy) sigue en el historial, en la etiqueta git `servidor-ronda-1`, por si la suscripción se monta más adelante en otro alojamiento.
 
 ## Stack
 
-- **Next.js 16.2** (App Router en `src/app`, Server Components, Server Actions, Turbopack). El antiguo `middleware.ts` es ahora `src/proxy.ts`.
+- **Next.js 16.5** con exportación estática (`output: 'export'`, `trailingSlash`, `basePath`), App Router en `src/app`.
 - **React 19.2** y **TypeScript** (modo estricto).
-- **Supabase**: Auth y Postgres a través de `@supabase/ssr` y `@supabase/supabase-js`, con RLS en todas las tablas.
+- **Supabase** solo desde el navegador: `createBrowserClient` de `@supabase/ssr` con PKCE, y `@supabase/supabase-js`.
+- **next-mdx-remote 6** (`MDXRemote` en cliente) para pintar los temas, que llegan ya compilados. **KaTeX** para las fórmulas.
 - **Tailwind CSS 4** + **shadcn/ui** sobre **@base-ui/react**; iconos de `lucide-react`; avisos con `sonner`.
-- **next-mdx-remote 6**: renderizado del temario (`content/`) en tiempo de ejecución.
-- **zustand** para el estado del visor.
-- **react-hook-form** + **zod** (`@hookform/resolvers`) para los formularios.
-- **next-themes** para el modo oscuro.
+- **zustand** (estado del visor y de la sesión), **react-hook-form** + **zod**, **next-themes**.
 
-## Puesta en marcha
-
-### 1. Dependencias
+## Puesta en marcha en local
 
 ```bash
 npm ci
+cp .env.example .env.local   # y rellénalo
+npm run dev                  # http://localhost:3000
 ```
 
-### 2. Proyecto de Supabase
+Node 24 (`engines` en `package.json`).
 
-Crea un proyecto en [supabase.com](https://supabase.com) (o usa la CLI en local) y apunta, en *Project Settings → API*:
+En local, `NEXT_PUBLIC_BASE_PATH` se deja vacío y `NEXT_PUBLIC_SITE_URL` vale `http://localhost:3000`. Sin las variables de Supabase la web se ve igual y avisa de que no puede conectar, sin romperse.
 
-- Project URL → `NEXT_PUBLIC_SUPABASE_URL`
-- clave `anon` (pública) → `NEXT_PUBLIC_SUPABASE_ANON_KEY`
-- clave `service_role` (secreta, solo servidor) → `SUPABASE_SERVICE_ROLE_KEY`
-
-### 3. Base de datos: migraciones y seed
-
-Aplica **todas** las migraciones de `supabase/migrations/` **en orden** (por su prefijo numérico) y después el seed:
-
-1. `supabase/migrations/0001_init.sql`: `profiles`, `temas`, RLS y el trigger que crea el perfil al registrarse.
-2. `supabase/migrations/0002_annotations.sql`: `annotations`, `summaries`, `drawings`, `progress` y sus políticas RLS.
-3. `supabase/migrations/0003_stripe.sql`, solo en la rama de Stripe (Fase 3); si tu rama no la tiene, sigue con la 0004.
-4. `supabase/migrations/0004_profiles_lockdown.sql`: los usuarios ya no pueden cambiar su propio `role` (solo lectura del perfil) y fija el `search_path` de las funciones.
-5. `supabase/migrations/0005_texto_plano_y_limites.sql`: convierte a texto plano las notas y resúmenes que se guardaron escapados como HTML (`&amp;`, `&lt;`, `&quot;`…, a veces varias veces) y añade a `annotations`, `summaries`, `drawings` y `progress` restricciones `CHECK` con los mismos límites que valida la API, para que no se puedan saltar escribiendo directamente con la clave anon. Las restricciones se crean `NOT VALID` (no revisan filas antiguas). Lee la cabecera del fichero: explica el único riesgo (una entidad escrita a mano, como `&lt;`, se convierte en `<`) y cómo validar después las filas antiguas.
-6. `supabase/seed.sql`: los 40 temas del catálogo.
-
-El orden importa: cada migración da por hecho lo que crean las anteriores (la 0005, por ejemplo, necesita las tablas y triggers de la 0002). La 0004 y la 0005 son idempotentes: se pueden volver a ejecutar sin efectos.
-
-Puedes pegarlas una a una en el *SQL Editor* del panel de Supabase o, con la CLI enlazada al proyecto, ejecutar `npx supabase db push` (aplica las migraciones pendientes en orden) y luego el seed desde el editor SQL.
-
-### 4. Variables de entorno
-
-```bash
-cp .env.example .env.local
-```
-
-Rellena `.env.local` (está ignorado por git). `.env.example` explica cada variable:
-
-| Variable | Uso |
-| --- | --- |
-| `NEXT_PUBLIC_SUPABASE_URL` | URL del proyecto de Supabase |
-| `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Clave pública `anon` |
-| `SUPABASE_SERVICE_ROLE_KEY` | Clave `service_role`; solo servidor, nunca con prefijo `NEXT_PUBLIC_` |
-| `NEXT_PUBLIC_SITE_URL` | URL pública sin barra final (`http://localhost:3000` en local). Se usa en los enlaces de los correos de Auth y como `metadataBase` |
-
-En producción (`NODE_ENV=production`, es decir, `npm run build` + `npm run start` o un despliegue) `NEXT_PUBLIC_SITE_URL` es **obligatoria** y debe ser la URL pública real (`https://…`): si falta, el registro y la recuperación de contraseña no envían el correo y muestran un error genérico (el motivo queda en los logs). Nunca se deduce de las cabeceras de la petición, porque quien la hace puede falsearlas y llevarse el enlace a su dominio. Solo en desarrollo (`npm run dev`) se usa el origen de la petición como respaldo. Al ser una variable `NEXT_PUBLIC_*`, se fija al compilar: cámbiala y vuelve a compilar.
-
-### 5. Supabase Auth
-
-En *Authentication → URL Configuration*:
-
-- **Site URL**: el mismo valor que `NEXT_PUBLIC_SITE_URL` (p. ej. `https://tu-dominio.es`; en local, `http://localhost:3000`).
-- **Redirect URLs**: añade `<SITE_URL>/auth/callback**` para cada entorno (p. ej. `http://localhost:3000/auth/callback**`). El `**` hace falta porque los enlaces llevan `?next=…`. Si el destino no está en la lista, Supabase manda al usuario a la Site URL y el enlace no funciona.
-
-Todos los correos (confirmación de registro, recuperación de contraseña…) vuelven a `/auth/callback`, que admite dos formatos:
-
-- **`?code=…` (PKCE)**: lo que envían las plantillas por defecto (`{{ .ConfirmationURL }}`). El enlace tiene que abrirse en el mismo navegador en el que se hizo el registro o se pidió el cambio de contraseña.
-- **`?token_hash=…&type=…`**: funciona en cualquier navegador. Para usarlo, cambia las plantillas en *Authentication → Email Templates*, por ejemplo:
-  - Confirm signup: `{{ .SiteURL }}/auth/callback?token_hash={{ .TokenHash }}&type=email&next=/temas`
-  - Reset password: `{{ .SiteURL }}/auth/callback?token_hash={{ .TokenHash }}&type=recovery&next=/restablecer-contrasena`
-
-Con la confirmación de correo activada (*Authentication → Providers → Email → Confirm email*), el registro muestra «Te hemos enviado un correo…» y la sesión se abre al pulsar el enlace. Si se desactiva, el registro entra directamente.
-
-### 6. Arrancar
-
-```bash
-npm run dev
-```
-
-Abre [http://localhost:3000](http://localhost:3000).
-
-## Scripts
+### Scripts
 
 | Script | Qué hace |
 | --- | --- |
-| `npm run dev` | Servidor de desarrollo (Turbopack) |
-| `npm run build` | Compilación de producción (incluye la comprobación de tipos) |
-| `npm run start` | Sirve la compilación de producción |
-| `npm run lint` | ESLint (`eslint-config-next`) |
+| `npm run dev` | Servidor de desarrollo |
+| `npm run build` | Compilación estática en `out/` (incluye la comprobación de tipos) |
+| `npm run lint` | ESLint |
+| `npm run typecheck` | Solo los tipos (`tsc --noEmit`), también de `scripts/` |
+| `node --env-file=.env.local scripts/<script>.mts` | Scripts de datos de Supabase: `copia-supabase`, `estado-supabase`, `aplicar-migraciones`, `cargar-catalogo`, `configurar-cuenta-unica` y `subir-temas` (ver [docs/temas-privados.md](docs/temas-privados.md)) |
 
-Para comprobar solo los tipos: `npx tsc --noEmit`.
+`next dev` de Next 16.5 reescribe `AGENTS.md` al arrancar; si aparece modificado, descarta el cambio con `git checkout -- AGENTS.md`.
 
-## Cuentas y acceso
+Para ver la compilación tal cual quedará publicada, sirve `out/` con cualquier servidor estático (por ejemplo `npx serve out`). Si compilas con `NEXT_PUBLIC_BASE_PATH=/oposicion-bombera`, sírvela bajo esa subruta: copia `out/` a una carpeta llamada `oposicion-bombera` y sirve la carpeta padre.
 
-- Registro, inicio de sesión y cierre de sesión con Server Actions (`src/app/actions/auth.ts`).
-- Recuperación de contraseña: `/recuperar-contrasena` envía el correo y `/restablecer-contrasena` guarda la nueva. Solo funciona con la sesión que abre el enlace del correo y durante 15 minutos (el JWT debe traer `amr` con el método `recovery`): una sesión normal no permite cambiar la contraseña sin la actual. Pasado ese tiempo, la página pide un enlace nuevo.
-- `/login` y `/register` aceptan `?next=<ruta>` para volver a donde estaba el usuario. Solo se aceptan rutas relativas del propio sitio (`src/app/auth/redirect.ts`); cualquier otra cosa lleva a `/temas`.
-- El rol está en `profiles.role` (`free` por defecto). El Tema 1 es gratuito; el resto requiere `premium`.
+## Variables
 
-### Promover una cuenta a premium (solo desarrollo)
+Todas las `NEXT_PUBLIC_*` se fijan **al compilar** y acaban dentro del JavaScript que descarga cualquiera: solo pueden ser valores públicos.
 
-1. Regístrate en `/register`.
-2. Abre [http://localhost:3000/dev/promote](http://localhost:3000/dev/promote) y pulsa el botón: tu cuenta pasa a `role='premium'`.
-3. Recarga `/cuenta` para comprobarlo.
+| Variable | Dónde | Para qué |
+| --- | --- | --- |
+| `NEXT_PUBLIC_SUPABASE_URL` | GitHub y `.env.local` | URL del proyecto de Supabase |
+| `NEXT_PUBLIC_SUPABASE_ANON_KEY` | GitHub y `.env.local` | Clave **publicable** (`sb_publishable_…`) o la `anon` antigua. Nunca la secreta |
+| `NEXT_PUBLIC_SITE_URL` | GitHub y `.env.local` | Raíz pública **sin barra final**, con la subruta. Pages: `https://<usuario>.github.io/oposicion-bombera`. Local: `http://localhost:3000` |
+| `NEXT_PUBLIC_BASE_PATH` | GitHub y `.env.local` | Subruta. Pages: `/oposicion-bombera`. Local: vacía |
+| `NEXT_PUBLIC_REGISTRO_ABIERTO` | Opcional | `true` abre el registro. Sin definir, registro cerrado |
+| `SUPABASE_SERVICE_ROLE_KEY` | **Solo** `.env.local` | Clave **secreta** (`sb_secret_…`) o la `service_role` antigua, para los scripts de datos. Se salta RLS: nunca en GitHub ni en el build |
+| `SUPABASE_DB_URL` | **Solo** `.env.local` | Scripts de datos (estado, migraciones, copia). Nunca en GitHub ni en el build |
+| `CUENTA_UNICA_EMAIL` | **Solo** `.env.local` | Correo de la cuenta única, para `configurar-cuenta-unica` |
+| `TEMAS_PRIVADOS_DIR`, `TEMAS_WEB_PRIVADO_DIR` | Opcional, `.env.local` | Carpetas privadas de los temas (por defecto, `temas-web-privado`), siempre fuera del repositorio |
 
-`/api/dev/promote` responde 404 fuera de `NODE_ENV=development`.
+- **En GitHub**: *Settings → Secrets and variables → Actions → pestaña Variables → New repository variable*. Solo las cuatro `NEXT_PUBLIC_*` de la tabla (y `NEXT_PUBLIC_REGISTRO_ABIERTO` si algún día se abre el registro). Van como **variables** (no como secretos) porque son públicas por diseño: la clave es la **publicable**. No pongas nunca en GitHub, ni como variable ni como secreto, la clave secreta (`sb_secret_…` / `service_role`) ni la cadena de la base de datos: los flujos no las necesitan.
+- **En `.env.local`**: copia de `.env.example`; está ignorado por git.
 
-## Tipos de la base de datos
+## Publicación en GitHub Pages
 
-- `src/types/database.ts`: tipos que usa la aplicación, escritos a mano a partir de las migraciones (con uniones literales para `role`, `parte`, `type` y `color`). Es la referencia mientras no se regenere el fichero generado.
-- `src/types/database.generated.ts`: salida de `supabase gen types`. La versión actual se generó antes de aplicar la 0002 y solo contiene `profiles` y `temas`.
+El flujo `.github/workflows/pages.yml` publica la web en cada push a `master` (y se puede lanzar a mano desde *Actions*):
 
-Para regenerarlo (con la CLI enlazada al proyecto) el fichero tiene que quedar en **UTF-8**. En Windows PowerShell 5.1 la redirección `>` escribe UTF-16 y ESLint lo trata como binario, así que usa `cmd` o Git Bash:
+1. Descarga el código, instala Node (la versión de `engines`) y ejecuta `npm ci`.
+2. Comprueba que existen las cuatro variables del repositorio y compila con ellas (`npm run build` → `out/`).
+3. Sube `out/` con `actions/upload-pages-artifact` y lo publica con `actions/deploy-pages`.
 
-```bash
-# Git Bash, macOS o Linux
-npx supabase gen types typescript --linked --schema public > src/types/database.generated.ts
-```
+Usa permisos mínimos (`contents: read` para compilar; `pages: write` e `id-token: write` solo para publicar) y `concurrency` para que no se pisen dos despliegues.
 
-```powershell
-# PowerShell: delega la redirección en cmd, que escribe los bytes tal cual
-cmd /c "npx supabase gen types typescript --linked --schema public > src\types\database.generated.ts"
-```
+Una sola vez, en GitHub:
 
-Después revisa que `src/types/database.ts` sigue coincidiendo con las tablas.
+1. *Settings → Pages → Build and deployment → Source*: **GitHub Actions**.
+2. Crea las variables `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `NEXT_PUBLIC_SITE_URL` y `NEXT_PUBLIC_BASE_PATH` (tabla de arriba).
+3. Haz push a `master` o lanza el flujo *Publicar en GitHub Pages* a mano.
+
+`public/.nojekyll` evita que GitHub procese el sitio con Jekyll (que ignoraría la carpeta `_next/`).
+
+### Mantener Supabase despierto
+
+En el plan gratuito, Supabase pausa el proyecto tras unos 7 días sin actividad, y la web dejaría de poder iniciar sesión y leer temas hasta reactivarlo a mano. El flujo `.github/workflows/mantener-supabase.yml` lo evita:
+
+- **Qué hace**: los lunes y jueves (06:23 UTC) hace una consulta real y pequeña a la tabla pública `oposiciones` con la clave pública (las mismas variables de repositorio que la publicación). No imprime la clave.
+- **Si falla**, el flujo falla y GitHub manda un correo al dueño del repositorio: es la señal para mirar Supabase.
+- **No caduca**: GitHub desactiva los flujos programados de los repositorios sin actividad durante 60 días; el último paso vuelve a activar este flujo con la API de GitHub, sin commits de relleno.
+- **Lanzarlo a mano**: *Actions → Mantener Supabase despierto → Run workflow*.
+
+## Supabase
+
+La base de datos (`supabase/migrations`), el catálogo de temas (`supabase/catalogo`) y los scripts de datos (`scripts/`) se explican con detalle en [docs/temas-privados.md](docs/temas-privados.md): modelo de seguridad, migraciones, riesgos, catálogo y cómo se suben los temas. Los scripts se ejecutan en tu ordenador con `node --env-file=.env.local scripts/<script>.mts`, usan la clave **secreta** (solo en `.env.local`) y nunca imprimen claves ni correos completos.
+
+### Puesta en marcha del Supabase real, en orden
+
+1. **`.env.local`** con `NEXT_PUBLIC_SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY` (secreta), `SUPABASE_DB_URL` y `CUENTA_UNICA_EMAIL` (ver `.env.example`).
+2. **Copia de seguridad**: `scripts/copia-supabase.mts`. Queda en `temas-web-privado\copias\`, fuera del repositorio.
+3. **Estado** (solo lee): `scripts/estado-supabase.mts`.
+4. **Migraciones**: `scripts/aplicar-migraciones.mts` (simulación) y, si cuadra, con `--aplicar`. Aplica 0004 a 0008 y deja registradas 0001 y 0002.
+5. **Catálogo**: `scripts/cargar-catalogo.mts --simular` y luego sin `--simular`. Crea las tres oposiciones, sus bloques y temas, adopta las filas antiguas (conserva sus notas) y **oculta** las sobrantes (sin bloque y sin publicar: la web no las lista).
+6. **Cuenta única**: créala a mano en *Authentication → Users → Add user → Create new user*, con **Auto Confirm User**, y ejecuta `scripts/configurar-cuenta-unica.mts`, que pone su perfil como `premium` (el navegador no puede cambiar el rol).
+7. **Temas**: `scripts/subir-temas.mts --simular` (deja los JSON en `temas-web-privado\simulacion`) y luego sin `--simular` para compilarlos, subirlos al bucket privado y publicarlos.
+8. **Auth**, en el panel:
+   - *Authentication → Sign In / Providers*: desactiva **Allow new users to sign up** y **Anonymous sign-ins**.
+   - *Authentication → URL Configuration*: ver [Auth: URLs de vuelta](#auth-urls-de-vuelta).
+9. **GitHub**: crea las cuatro variables del repositorio (ver [Variables](#variables)), elige *GitHub Actions* como origen de Pages y haz push a `master`.
+10. **Comprueba** que el flujo *Mantener Supabase despierto* pasa (lánzalo a mano la primera vez).
+
+Nunca escribas en el repositorio el correo ni la contraseña de la cuenta, ni la clave secreta.
+
+### Auth: URLs de vuelta
+
+En *Authentication → URL Configuration*:
+
+- **Site URL**: el mismo valor que `NEXT_PUBLIC_SITE_URL`.
+- **Redirect URLs**: añade, para cada entorno, `<SITE_URL>/restablecer-contrasena/**` y `<SITE_URL>/auth/callback/**`. Por ejemplo `https://<usuario>.github.io/oposicion-bombera/restablecer-contrasena/**` y `http://localhost:3000/restablecer-contrasena/**`. Si el destino no está en la lista, Supabase manda a la Site URL y el enlace no sirve.
+
+Recuperar la contraseña se hace entero en el navegador: `/recuperar-contrasena/` pide el correo (`resetPasswordForEmail`, que vuelve a `/restablecer-contrasena/`), y allí se completa el intercambio PKCE y se guarda la contraseña nueva (`updateUser`). El enlace del correo tiene que abrirse **en el mismo navegador** en el que se pidió. Si se prefiere que funcione en cualquier navegador, la plantilla *Reset password* puede usar `{{ .SiteURL }}/restablecer-contrasena/?token_hash={{ .TokenHash }}&type=recovery`.
+
+`/auth/callback/` termina los demás enlaces de correo (por ejemplo, la confirmación de alta cuando se abra el registro) y vuelve a `?next=`, que solo admite rutas del propio sitio.
+
+## Rutas
+
+Todas son páginas estáticas; los datos se piden desde el navegador.
+
+| Ruta | Qué muestra |
+| --- | --- |
+| `/` | Elegir oposición. Recuerda la última elegida, pero siempre pasa por aquí |
+| `/<oposicion>/` | Temario por bloques, con el estado de cada tema (disponible, en preparación, aprendido) y su progreso |
+| `/<oposicion>/tema/?t=<slug>` | Visor. Una sola página por oposición: un tema nuevo no obliga a recompilar |
+| `/login/` | Correo y contraseña |
+| `/recuperar-contrasena/`, `/restablecer-contrasena/` | Recuperación de contraseña |
+| `/auth/callback/` | Vuelta de los enlaces de correo |
+| `/cuenta/` | Datos de la cuenta (requiere sesión) |
+| `/register/` | «Registro cerrado», salvo con `NEXT_PUBLIC_REGISTRO_ABIERTO=true` |
+
+## Contenido de los temas
+
+Cada tema es un JSON en `temas-privados/<oposicion>/<slug>.json` con el MDX ya compilado por `serialize()` de next-mdx-remote 6 (con remark-gfm, remark-math y rehype-katex) y un índice. Cada bloque (párrafo, elemento de lista, título, cita, tabla) lleva un `data-pid` estable: es lo que enlaza subrayados, notas y progreso con el texto. Si un párrafo desaparece en una versión nueva del tema, sus anotaciones simplemente no se pintan.
+
+- Los componentes MDX propios de los temas (`<Truco>`, `<OjoExamen>`, `<Articulo>`…) se registran en un único sitio: `src/components/tema/componentes-extra.ts`.
+- Si un tema usa un componente que todavía no existe, el visor muestra el resto del tema con un aviso, en vez de romperse.
+- La lista de componentes permitidos y sus props está también en `scripts/lib/mdx-tema.mjs` (la valida `subir-temas`): si se añade uno, hay que tocar los dos sitios.
+- **KaTeX**: hay una sola versión (`katex` 0.16, la que pide `rehype-katex` 7). La usa `subir-temas` para convertir las fórmulas a HTML y la web solo importa su CSS (`katex/dist/katex.min.css`); si las dos versiones no coincidieran, las fórmulas se verían mal. `npm audit` avisa de GHSA-238p-pmpm-9mq7 (gravedad baja: con una contaminación de prototipo previa se podrían saltar las restricciones de `trust`), que no afecta aquí: KaTeX solo se ejecuta al compilar los temas propios en tu ordenador, sin la opción `trust`, y en el navegador no se ejecuta su código. Se podrá pasar a 0.19 cuando `rehype-katex` la admita.
 
 ## Estructura
 
 ```
 .
-├── content/temas/general/        # Temario en MDX (01-constitucion, 02-corona)
-├── supabase/
-│   ├── migrations/               # 0001_init.sql, 0002_annotations.sql…
-│   └── seed.sql                  # Catálogo de 40 temas
+├── .github/workflows/
+│   ├── pages.yml                 # Compila y publica en GitHub Pages
+│   └── mantener-supabase.yml     # Evita la pausa del plan gratuito
+├── public/.nojekyll
+├── supabase/migrations/          # Esquema, RLS y almacén privado (0001–0008)
+├── supabase/catalogo/            # Títulos oficiales de cada oposición (sin contenido)
+├── scripts/                      # Copia, estado, migraciones, catálogo, cuenta única, subir temas
+├── docs/                         # temas-privados.md, futuro-suscripciones.md
 └── src/
-    ├── proxy.ts                  # Refresco de sesión y rutas protegidas (antes middleware)
     ├── app/
-    │   ├── layout.tsx            # Layout raíz, metadatos y Open Graph
-    │   ├── page.tsx              # Landing
-    │   ├── not-found.tsx         # 404
-    │   ├── error.tsx, global-error.tsx
-    │   ├── actions/auth.ts       # Server Actions de cuentas
-    │   ├── auth/
-    │   │   ├── callback/route.ts # Vuelta de los correos de Supabase Auth
-    │   │   └── *.ts              # Validación de `next`, origen del sitio, mensajes, esquemas
-    │   ├── login/, register/     # page.tsx (servidor, metadatos) + formulario cliente
-    │   ├── recuperar-contrasena/, restablecer-contrasena/
-    │   ├── cuenta/               # Perfil (requiere sesión)
-    │   ├── temas/
-    │   │   ├── (listado)/        # page.tsx + loading.tsx del listado (el grupo evita que su
-    │   │   │                     # loading envuelva al visor y le quite el 404 real)
-    │   │   └── [slug]/page.tsx   # Visor del tema (404 real si no existe; esqueleto con <Suspense>)
-    │   ├── api/
-    │   │   ├── content/[slug]/   # MDX protegido por rol
-    │   │   ├── annotations/, summaries/, drawings/, progress/   # Datos del visor
-    │   │   └── dev/promote/      # Solo desarrollo
-    │   └── dev/promote/          # UI de desarrollo
+    │   ├── page.tsx              # Elegir oposición
+    │   ├── [oposicion]/page.tsx  # Temario (generateStaticParams: consorcio, alicante, aena)
+    │   ├── [oposicion]/tema/     # Visor (?t=<slug>)
+    │   ├── login/, register/, cuenta/
+    │   ├── recuperar-contrasena/, restablecer-contrasena/, auth/callback/
+    │   └── not-found.tsx, error.tsx, global-error.tsx
     ├── components/
-    │   ├── nav.tsx, tema-card.tsx, theme-toggle.tsx, paywall-overlay.tsx
-    │   ├── tema/                 # Visor: subrayados, notas, dibujo, índice, resumen, progreso
-    │   └── ui/                   # Componentes shadcn/ui
-    ├── hooks/use-local-storage.ts
+    │   ├── oposiciones/          # Selector de oposición
+    │   ├── temario/              # Listado de temas por bloques
+    │   ├── tema/                 # Visor: contenido MDX, subrayados, notas, dibujo, índice,
+    │   │                         # resumen, progreso, «aprendido»; componentes-extra.ts
+    │   ├── nav.tsx, aviso.tsx, theme-toggle.tsx
+    │   └── ui/                   # shadcn/ui
     ├── lib/
-    │   ├── supabase/             # Clientes de servidor y navegador
-    │   ├── schemas.ts            # Esquemas zod
-    │   ├── sanitize.ts, rate-limit.ts, paragraph-id.ts, utils.ts
-    ├── store/viewer-store.ts     # Estado del visor (zustand)
-    └── types/                    # database.ts y database.generated.ts
+    │   ├── oposiciones.ts        # Lista fija de las tres oposiciones
+    │   ├── temario.ts            # Lectura del temario y del progreso
+    │   ├── site.ts               # URL del sitio, basePath, registro abierto
+    │   ├── auth/                 # Sesión, enlaces de correo, recuperación, `next` seguro
+    │   └── supabase/             # Cliente de navegador y traducción de errores
+    ├── store/viewer-store.ts     # Estado del visor por visita (zustand)
+    └── types/database.ts         # Tipos de las tablas
 ```
-
-## Fases
-
-- **Fase 1** (hecha): base del proyecto: Next.js + Supabase Auth/Postgres, catálogo de temas, control de acceso `free`/`premium`, modo oscuro y dos temas MDX de muestra.
-- **Fase 2** (hecha, en `master`): visor de temas con subrayados, notas, dibujo, resumen y progreso por usuario (migración 0002); tipos de Supabase y páginas de error.
-- **Fase 3** (pendiente): suscripción con Stripe (checkout, webhook, portal de cliente, página de precios, migración `0003_stripe.sql`). Está en la rama `fase-3-stripe`, todavía sin integrar en `master`.

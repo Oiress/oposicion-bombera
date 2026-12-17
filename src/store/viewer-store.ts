@@ -77,6 +77,10 @@ interface ViewerState {
   // Índice (se rellena al cargar el contenido)
   toc: TocItem[]
   setToc: (toc: TocItem[]) => void
+
+  /** "Aprendido" (la llama) del tema actual; null mientras no se sabe. */
+  aprendido: boolean | null
+  setAprendido: (aprendido: boolean | null) => void
 }
 
 const perTemaInitialState = {
@@ -90,6 +94,7 @@ const perTemaInitialState = {
   strokesLoaded: false,
   strokesRevision: 0,
   toc: [] as TocItem[],
+  aprendido: null as boolean | null,
 }
 
 /** Componentes registrados en la visita actual (ver `enterTema`). */
@@ -163,6 +168,9 @@ export const useViewerStore = create<ViewerState>((set, get) => ({
 
   toc: [],
   setToc: (toc) => set({ toc }),
+
+  aprendido: null,
+  setAprendido: (aprendido) => set({ aprendido }),
 }))
 
 /**

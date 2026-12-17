@@ -52,7 +52,7 @@ export function NoteMarginIcon({ pid, temaId, onlyIfNote = false }: NoteMarginIc
           font-sans not-italic transition-opacity duration-150 select-none
           focus-visible:opacity-100 focus-visible:outline-2 focus-visible:outline-ring
           ${existingNote
-            ? 'opacity-100 text-blue-600 bg-blue-50 dark:text-blue-300 dark:bg-blue-950'
+            ? 'opacity-100 bg-[var(--articulo)] text-[var(--articulo-fg)]'
             : `bg-muted text-muted-foreground hover:text-foreground
                opacity-0 group-hover/block:opacity-100 aria-expanded:opacity-100
                [@media(hover:none)]:opacity-60`

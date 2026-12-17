@@ -1,0 +1,344 @@
+{
+  "formato": 1,
+  "oposicion": {
+    "slug": "consorcio",
+    "nombre": "Consorcio de Bomberos de la Región de Murcia",
+    "organismo": "Consorcio de Extinción de Incendios y Salvamento de la Comunidad Autónoma de la Región de Murcia (CEIS)",
+    "descripcion": "Bombero-Conductor Especialista. Bases en el BORM n.º 268, de 19/11/2026.",
+    "orden": 1,
+    "estado": "activa"
+  },
+  "fuente": "BORM n.º 268, de 19 de noviembre de 2026, anuncio 5741 (bases específicas), Anexos II y III.",
+  "bloques": [
+    {
+      "slug": "general",
+      "titulo": "Parte general",
+      "descripcion": "Primer ejercicio: test",
+      "orden": 1,
+      "temas": [
+        {
+          "numero": 1,
+          "slug": "general-01-constitucion",
+          "titulo": "Constitución española de 1978",
+          "titulo_oficial": "La Constitución española de 1978: estructura y contenido. Derechos y deberes fundamentales: garantía y suspensión. Instituciones básicas del Estado. Estatuto de Autonomía de la Región de Murcia: estructuración y contenido.",
+          "slug_anterior": "general-01-constitucion"
+        },
+        {
+          "numero": 2,
+          "slug": "general-02-administracion-publica",
+          "titulo": "Administración Pública",
+          "titulo_oficial": "Concepto de Administración Pública. Diferentes niveles de la Administración Pública: Administración Estatal, Autonómica, Local e Institucional: ideas básicas. La Administración Pública de la Comunidad Autónoma de Murcia: organización y régimen jurídico.",
+          "slug_anterior": "general-04-gobierno-administracion"
+        },
+        {
+          "numero": 3,
+          "slug": "general-03-consorcios-ceis",
+          "titulo": "Los Consorcios y el CEIS",
+          "titulo_oficial": "Los Consorcios. El Consorcio de Extinción de Incendios y Salvamento de la Comunidad Autónoma de Murcia.",
+          "slug_anterior": "general-10-consorcios-ceis"
+        },
+        {
+          "numero": 4,
+          "slug": "general-04-funcion-publica",
+          "titulo": "Función Pública",
+          "titulo_oficial": "Función Pública: personal al servicio de las Administraciones Públicas. Derechos y deberes. Código de conducta de los empleados públicos. Adquisición y pérdida de la relación de servicio. Situaciones administrativas. Régimen disciplinario.",
+          "slug_anterior": "general-09-funcion-publica"
+        },
+        {
+          "numero": 5,
+          "slug": "general-05-procedimiento-administrativo",
+          "titulo": "Procedimiento administrativo común",
+          "titulo_oficial": "El procedimiento administrativo común: concepto. Fases del procedimiento administrativo común. Audiencia al interesado. Cómputo de plazos. La revisión de los actos en vía administrativa. Los derechos de los ciudadanos."
+        },
+        {
+          "numero": 6,
+          "slug": "general-06-calidad-atencion-ciudadano",
+          "titulo": "RR. HH. y calidad en el servicio",
+          "titulo_oficial": "Los recursos humanos y la calidad en los servicios. Los servicios de información administrativa y de atención al ciudadano."
+        },
+        {
+          "numero": 7,
+          "slug": "general-07-normas-internas",
+          "titulo": "Normas internas y Estatuto",
+          "titulo_oficial": "Normas internas. Estatuto del personal profesional de los servicios de bomberos del consorcio de extinción de incendios y salvamento de la Comunidad Autónoma de Murcia.",
+          "slug_anterior": "general-11-estatuto-personal"
+        },
+        {
+          "numero": 8,
+          "slug": "general-08-region-murcia",
+          "titulo": "La Región de Murcia",
+          "titulo_oficial": "La Región de Murcia: situación, límites, extensión, las montañas, la costa, clima, vegetación, sectores primario, secundario y terciario e incidencia en la situación económica regional y en los municipios que forman parte del Consorcio.",
+          "slug_anterior": "general-12-region-murcia"
+        },
+        {
+          "numero": 9,
+          "slug": "general-09-proteccion-civil",
+          "titulo": "Protección Civil (Ley 17/2015)",
+          "titulo_oficial": "Ley 17/2015, de 9 de julio, del Sistema Nacional de Protección Civil: disposiciones generales. Planificación y respuesta inmediata a las emergencias. Real Decreto 524/2023, de 20 de junio, Norma Básica de Protección Civil.",
+          "slug_anterior": "general-13-ley-proteccion-civil"
+        },
+        {
+          "numero": 10,
+          "slug": "general-10-emergencias-murcia",
+          "titulo": "Ley 3/2023 Emergencias Murcia",
+          "titulo_oficial": "Ley 3/2023, de 5 de abril, de Emergencias y Protección Civil de la Región de Murcia: disposiciones generales. Atención y gestión de emergencias. Actuaciones en materia de protección civil. Organización administrativa: La Administración Pública de la Comunidad Autónoma de la Región de Murcia. Consejo de Emergencias y Protección Civil de la Región de Murcia. Las Administraciones Locales."
+        },
+        {
+          "numero": 11,
+          "slug": "general-11-administracion-electronica",
+          "titulo": "Administración electrónica",
+          "titulo_oficial": "La sede electrónica. La identificación y autenticación de las personas físicas y jurídicas para las diferentes actuaciones en la gestión electrónica. El documento electrónico. El expediente electrónico. La Plataforma de Interoperabilidad."
+        },
+        {
+          "numero": 12,
+          "slug": "general-12-igualdad",
+          "titulo": "Igualdad de género",
+          "titulo_oficial": "El principio de igualdad entre mujeres y hombres. La tutela contra la discriminación. El marco normativo para la promoción de la igualdad de género y para la protección integral contra la violencia de género. La LGTBIfobia y la discriminación por razón de orientación e identidad sexual. Especial referencia a la Comunidad Autónoma de la Región de Murcia."
+        }
+      ]
+    },
+    {
+      "slug": "bloque-1",
+      "titulo": "Parte específica · Bloque I",
+      "descripcion": "Primer ejercicio: test",
+      "orden": 2,
+      "temas": [
+        {
+          "numero": 1,
+          "slug": "bloque-1-01-estructura-ceis",
+          "titulo": "Estructura territorial del CEIS",
+          "titulo_oficial": "Estructura territorial de los servicios de Extinción de Incendios y Salvamento del Consorcio de Extinción de Incendios y Salvamento de la Región de Murcia. Dotación de medios personales y materiales. Principales características. Distribución territorial en los municipios de actuación de los distintos parques de zona, locales y unidades de primera intervención.",
+          "slug_anterior": "especifica-01-estructura-territorial"
+        },
+        {
+          "numero": 2,
+          "slug": "bloque-1-02-ripci",
+          "titulo": "Instalaciones de protección contra incendios",
+          "titulo_oficial": "Reglamento de instalaciones de protección contra incendios. Disposiciones generales. Características e instalación de los equipos y sistemas de protección contra incendios.",
+          "slug_anterior": "especifica-09-ripci"
+        },
+        {
+          "numero": 3,
+          "slug": "bloque-1-03-cte",
+          "titulo": "Código Técnico de la Edificación",
+          "titulo_oficial": "Código Técnico de la Edificación (CTE): objeto y ámbito de aplicación. Exigencias básicas de seguridad en caso de incendio. Documento Básico SI: objeto y ámbito de aplicación. SI 5 Intervención de los bomberos. SI 6 Resistencia al fuego de la estructura: generalidades, resistencia al fuego de la estructura, elementos estructurales principales y elementos estructurales secundarios. Terminología asociada.",
+          "slug_anterior": "especifica-13-cte"
+        },
+        {
+          "numero": 4,
+          "slug": "bloque-1-04-platemur",
+          "titulo": "PLATEMUR",
+          "titulo_oficial": "Plan Territorial de Protección Civil de la Región de Murcia (PLATEMUR). Objetivo y alcance. Inventario de riesgos. Centro de coordinación de emergencias de la Región de Murcia (CECARM). Niveles de gravedad. Estructura, organización y funciones. Operatividad. Integración con otros planes."
+        },
+        {
+          "numero": 5,
+          "slug": "bloque-1-05-112-planes-especiales",
+          "titulo": "112 y planes especiales",
+          "titulo_oficial": "El teléfono único de Emergencia 1-1-2. Los centros de coordinación operativa en la Región de Murcia. Planes especiales de protección civil en la Región de Murcia: Objeto y ámbito de aplicación.",
+          "slug_anterior": "general-14-telefono-112"
+        },
+        {
+          "numero": 6,
+          "slug": "bloque-1-06-infomur",
+          "titulo": "Plan INFOMUR",
+          "titulo_oficial": "Plan de Protección Civil de Emergencia para Incendios Forestales en la Región de Murcia (Plan INFOMUR). Objeto y ámbito. Definiciones y glosario técnico. Información territorial. Vulnerabilidad. Zonificación del territorio. Épocas de peligro. Índice de gravedad potencial de los incendios forestales. Situación operativa. Coordinador de bomberos. Director de extinción. Grupos de acción. Medios humanos y materiales.",
+          "slug_anterior": "general-15-plan-infomur"
+        },
+        {
+          "numero": 7,
+          "slug": "bloque-1-07-transmur",
+          "titulo": "Plan TRANSMUR",
+          "titulo_oficial": "Plan especial de Protección Civil sobre Transporte de Mercancías Peligrosas por Carretera y Ferrocarril de la Región de Murcia (TRANSMUR). Objeto y ámbito de aplicación. Gravedad y clasificación de los accidentes de mercancías peligrosas. Clasificación de la situación y nivel de emergencia. Zonificación. Notificación del accidente. Evolución de la emergencia: Primeras actuaciones del Grupo de Intervención. Fin de la emergencia.",
+          "slug_anterior": "especifica-17-plan-transmur"
+        },
+        {
+          "numero": 8,
+          "slug": "bloque-1-08-adr",
+          "titulo": "Mercancías peligrosas (ADR)",
+          "titulo_oficial": "Transporte de Mercancías peligrosas por carretera: ADR vigente (Acuerdo Europeo relativo al Transporte Internacional de Mercancías Peligrosas por carretera). Conceptos básicos de materias peligrosas. Clasificación. Identificación: etiquetas y paneles naranjas. Marcado y etiquetado de bultos, etiquetado mediante placas-etiqueta y paneles naranja de los contenedores, cisternas y vehículos. Procedimientos generales de actuación en accidentes con mercancías peligrosas transportadas por carretera. Riesgos asociados a las materias más frecuentes transportadas en la Región de Murcia, elementos vulnerables y áreas de especial exposición.",
+          "slug_anterior": "especifica-16-mercancias-peligrosas"
+        },
+        {
+          "numero": 9,
+          "slug": "bloque-1-09-prl",
+          "titulo": "Prevención de Riesgos Laborales",
+          "titulo_oficial": "Ley de Prevención de Riesgos Laborales. Objeto y ámbito de aplicación. Derecho a la protección frente a riesgos laborales. Principios de la acción preventiva. Consulta, participación, información y formación de los trabajadores. Recursos preventivos. Aplicación en el ámbito de los servicios de extinción de incendios y salvamento.",
+          "slug_anterior": "especifica-22-lprl-bomberos"
+        },
+        {
+          "numero": 10,
+          "slug": "bloque-1-10-trabajos-altura",
+          "titulo": "Trabajos en altura",
+          "titulo_oficial": "Real Decreto 1215/97, de 18 de julio, por el que se establecen las disposiciones mínimas de seguridad y salud para la utilización por los trabajadores de equipos de altura, y su posterior modificación Real Decreto 2177/2004. Objeto y definiciones. Disposiciones específicas sobre la utilización de escaleras de mano. Disposiciones específicas sobre la utilización de las técnicas de acceso y de posicionamiento mediante cuerdas. Equipos de protección individual frente a caídas de altura y sistemas anticaídas: clasificación, componentes y medidas básicas de utilización y seguridad.",
+          "slug_anterior": "especifica-14-rd-1215-97"
+        }
+      ]
+    },
+    {
+      "slug": "bloque-2",
+      "titulo": "Parte específica · Bloque II",
+      "descripcion": "Cuarto ejercicio: exposición oral",
+      "orden": 3,
+      "temas": [
+        {
+          "numero": 1,
+          "slug": "bloque-2-01-teoria-fuego",
+          "titulo": "Teoría del fuego",
+          "titulo_oficial": "Teoría del fuego. Naturaleza del fuego. El triángulo del fuego: combustible, comburente y energía de activación. El tetraedro del fuego. Elementos para la continuidad del fuego: reacción en cadena. Química del fuego. Teoría de la combustión. Tipos de combustiones. Clasificación de los fuegos según norma UNE.",
+          "slug_anterior": "especifica-02-teoria-fuego"
+        },
+        {
+          "numero": 2,
+          "slug": "bloque-2-02-proteccion-respiratoria",
+          "titulo": "Protección respiratoria",
+          "titulo_oficial": "Protección respiratoria. Peligros respiratorios: tipos y descripción. Atmósfera y toxicidad de un incendio. Funcionamiento y componentes de los equipos autónomos de protección respiratoria de circuito abierto y de circuito cerrado. Normas básicas de uso y actuación con ERAS. Cálculo de consumo del aire; autonomía y consumos de referencia. El body-guard como elemento de seguridad del bombero.",
+          "slug_anterior": "especifica-03-proteccion-respiratoria"
+        },
+        {
+          "numero": 3,
+          "slug": "bloque-2-03-explosiones",
+          "titulo": "Explosiones",
+          "titulo_oficial": "Explosiones: concepto y clasificaciones. Ondas expansivas y sus efectos. Fenómenos físico-químicos asociados a incendios en interiores y atmósferas o situaciones explosivas: Flashover, Backdraft, Rollover, Boilover y BLEVE.",
+          "slug_anterior": "especifica-04-explosiones"
+        },
+        {
+          "numero": 4,
+          "slug": "bloque-2-04-materiales-exploracion",
+          "titulo": "Materiales de exploración",
+          "titulo_oficial": "Materiales de exploración. Detectores y analizadores. Medidores de oxígeno y exposímetros. Cámaras térmicas. Descripción, uso y mantenimiento.",
+          "slug_anterior": "especifica-05-materiales-exploracion"
+        },
+        {
+          "numero": 5,
+          "slug": "bloque-2-05-agentes-liquidos",
+          "titulo": "Agentes extintores líquidos",
+          "titulo_oficial": "Agentes extintores líquidos: agua, espumas y aditivos. Tipos, características, propiedades y mecanismos de extinción. Aplicaciones, usos, ventajas, inconvenientes, compatibilidad y limitaciones de utilización en función de la clase de fuego.",
+          "slug_anterior": "especifica-06-agentes-liquidos"
+        },
+        {
+          "numero": 6,
+          "slug": "bloque-2-06-agentes-solidos",
+          "titulo": "Agentes extintores sólidos",
+          "titulo_oficial": "Agentes extintores sólidos. Tipos, características, propiedades y mecanismos de extinción. Aplicaciones, usos, ventajas, inconvenientes, compatibilidad y limitaciones de utilización en función de la clase de fuego.",
+          "slug_anterior": "especifica-07-agentes-solidos"
+        },
+        {
+          "numero": 7,
+          "slug": "bloque-2-07-agentes-gaseosos",
+          "titulo": "Agentes extintores gaseosos",
+          "titulo_oficial": "Agentes extintores gaseosos. Tipos, características, propiedades y mecanismos de extinción. Aplicaciones, usos, ventajas, inconvenientes, compatibilidad y limitaciones de utilización en función de la clase de fuego.",
+          "slug_anterior": "especifica-08-agentes-gaseosos"
+        },
+        {
+          "numero": 8,
+          "slug": "bloque-2-08-incendios-forestales",
+          "titulo": "Incendios forestales",
+          "titulo_oficial": "Incendios forestales. Conceptos generales de los incendios forestales: concepto, causas, partes del incendio, formas de propagación, combustibles, tipos de fuegos forestales. Factores que afectan a la propagación de los incendios forestales: vegetación, topografía, meteorología. Herramientas para la extinción de incendios forestales. Interfaz urbano-forestal.",
+          "slug_anterior": "especifica-10-incendios-forestales"
+        },
+        {
+          "numero": 9,
+          "slug": "bloque-2-09-riesgo-electrico",
+          "titulo": "Riesgo eléctrico",
+          "titulo_oficial": "Riesgo eléctrico. La electricidad. Circuito eléctrico. Tipos de corriente. Generación y trasporte de la electricidad. Distribución en baja tensión. Peligrosidad de la electricidad. Agentes extintores para fuegos con presencia eléctrica.",
+          "slug_anterior": "especifica-11-riesgo-electrico"
+        },
+        {
+          "numero": 10,
+          "slug": "bloque-2-10-vehiculos-accidentados",
+          "titulo": "Salvamento en vehículos accidentados",
+          "titulo_oficial": "Salvamento de personas en vehículos accidentados. Normas generales de actuación. Valoración y control de riesgos. Estabilización de vehículos. Procedimientos y técnicas principales de descarcelación. Medidas de seguridad.",
+          "slug_anterior": "especifica-12-accidentes-trafico"
+        },
+        {
+          "numero": 11,
+          "slug": "bloque-2-11-danos-estructurales",
+          "titulo": "Daños estructurales en edificaciones",
+          "titulo_oficial": "Actuación de bomberos ante daños estructurales en edificaciones. Identificación de elementos constructivos afectados y señales de inestabilidad estructural. Principios básicos de estabilización de emergencia. Apeos y apuntalamientos: definición, finalidad y elementos básicos. Apuntalamientos verticales, horizontales e inclinados. Refuerzo y estabilización de huecos y vanos. Entibaciones. Condiciones generales de seguridad y estabilidad de las entibaciones.",
+          "slug_anterior": "especifica-15-apuntalamientos"
+        },
+        {
+          "numero": 12,
+          "slug": "bloque-2-12-dotacion-equipo",
+          "titulo": "Dotación y equipo del bombero",
+          "titulo_oficial": "Dotación y equipo personal del bombero: Equipos de Protección Individual (EPI) y vestuario. Materiales para intervenciones con agua y espumas: mangueras, lanzas y accesorios. Herramientas y equipos auxiliares de intervención de uso habitual en los servicios de bomberos: herramientas manuales y equipos portátiles de iluminación, ventilación y transmisiones.",
+          "slug_anterior": "especifica-18-dotacion-equipo"
+        },
+        {
+          "numero": 13,
+          "slug": "bloque-2-13-vehiculos-bomberos",
+          "titulo": "Vehículos de bomberos",
+          "titulo_oficial": "Vehículos de bomberos. Clasificación, nomenclatura y características generales. Legislación aplicable a vehículos prioritarios: Reglamento General de Circulación. Normas básicas de conducción de vehículos de emergencia y seguridad vial.",
+          "slug_anterior": "especifica-19-legislacion-circulacion"
+        },
+        {
+          "numero": 14,
+          "slug": "bloque-2-14-primeros-auxilios",
+          "titulo": "Primeros auxilios",
+          "titulo_oficial": "Actitud y primeros auxilios ante las situaciones que pueden poner en peligro la vida o salud de las personas. Heridas, hemorragias, quemaduras, accidentes relacionados con el alcohol, perdidas de conocimiento, ingestión de tóxicos.",
+          "slug_anterior": "especifica-20-primeros-auxilios"
+        },
+        {
+          "numero": 15,
+          "slug": "bloque-2-15-rcp",
+          "titulo": "Emergencias y RCP básica",
+          "titulo_oficial": "Actitud general ante situaciones de emergencia. Normas de actuación, signos y síntomas. Reanimación cardiopulmonar básica en adultos y menores, manejo, movilización y transporte de heridos y traumatizados.",
+          "slug_anterior": "especifica-21-rcp-traslado"
+        },
+        {
+          "numero": 16,
+          "slug": "bloque-2-16-elevacion-traccion",
+          "titulo": "Elevación, tracción y descarcelación",
+          "titulo_oficial": "Materiales y equipos de elevación, tracción y descarcelación. Cabrestantes, cojines elevadores y herramientas para operaciones de corte y separación. Tipos, características principales y medidas de seguridad.",
+          "slug_anterior": "especifica-23-equipos-elevacion"
+        },
+        {
+          "numero": 17,
+          "slug": "bloque-2-17-maquinas-hidraulicas",
+          "titulo": "Máquinas hidráulicas",
+          "titulo_oficial": "Máquinas hidráulicas. Definición y clasificación de bombas hidráulicas: Bombas de desplazamiento positivo. Turbo-bombas. Carga neta positiva de aspiración. Definiciones de Equipos: Motobombas, electrobombas, turbo-bombas, cebado de bombas y sus tipos.",
+          "slug_anterior": "especifica-24-maquinas-hidraulicas"
+        },
+        {
+          "numero": 18,
+          "slug": "bloque-2-18-salvamento-acuatico",
+          "titulo": "Salvamento acuático",
+          "titulo_oficial": "Salvamento acuático. Normas generales de actuación. Riesgos, procedimientos y técnicas principales. Equipos y materiales a utilizar. Ríos, riadas e inundaciones en la Región de Murcia.",
+          "slug_anterior": "especifica-25-rescate-acuatico"
+        }
+      ]
+    },
+    {
+      "slug": "anexo-3",
+      "titulo": "Anexo III · Teórico-prácticos",
+      "descripcion": "Primer ejercicio: test de cálculo",
+      "orden": 4,
+      "temas": [
+        {
+          "numero": 1,
+          "slug": "anexo-3-01-matematicas",
+          "titulo": "Matemáticas",
+          "titulo_oficial": "Conocimientos básicos de Matemáticas. Potencias y raíces. Divisibilidad: máximo común divisor y mínimo común múltiplo. Proporcionalidad directa e inversa. Regla de tres simple directa e inversa. Porcentajes. Álgebra: monomios, polinomios y ecuaciones de primer y segundo grado. Geometría: triángulos, teorema del cateto, teorema de la altura, teorema de Pitágoras, semejanza de triángulos y teorema de Thales. Probabilidad: definición, regla de Laplace, combinatoria, teorema de la probabilidad total y teorema de Bayes."
+        },
+        {
+          "numero": 2,
+          "slug": "anexo-3-02-fisica",
+          "titulo": "Física",
+          "titulo_oficial": "Conocimientos básicos de Física. Magnitudes físicas. Magnitudes escalares y vectoriales. Sistema Internacional de Unidades. Magnitudes fundamentales y derivadas. Conversión de unidades. Notación científica. Múltiplos y submúltiplos. Cinemática: posición, desplazamiento, espacio recorrido, velocidad y aceleración. Dinámica: leyes de Newton y principio de conservación de la energía. Trabajo, potencia y energía. Máquinas simples: palancas, poleas y tornos. Estados de agregación de la materia y cambios de estado. Temperatura y calor. Calor específico. Densidad. Escalas de temperatura y cero absoluto. Transmisión del calor por conducción, convección y radiación. Comportamiento de sólidos, líquidos y gases frente al calor."
+        },
+        {
+          "numero": 3,
+          "slug": "anexo-3-03-quimica",
+          "titulo": "Química",
+          "titulo_oficial": "Conocimiento básicos de Química. La materia y su estructura. El átomo. Número atómico, número másico, masa atómica e isótopos. Iones: cationes y aniones. Elementos químicos y moléculas. Sustancias simples y compuestos químicos. Mezclas y disoluciones. Peso atómico y peso molecular. Cantidad de sustancia: el mol y número de Avogadro. Reacciones químicas. Reactivos y productos. Ley de conservación de la masa. Ley de las proporciones definidas y ley de las proporciones múltiples. Reacciones reversibles e irreversibles. Equilibrio químico. Energía de reacción: reacciones exotérmicas y endotérmicas. Energía de activación. Velocidad de reacción y factores que influyen en ella. Sustancias ácidas y básicas. Neutralización. Concepto de pH."
+        },
+        {
+          "numero": 4,
+          "slug": "anexo-3-04-hidraulica",
+          "titulo": "Hidráulica",
+          "titulo_oficial": "Conocimientos básicos de Hidráulica. Propiedades de los fluidos: densidad, densidad relativa, peso específico, volumen específico, viscosidad, tensión superficial y presión. El agua como fluido. Presión atmosférica y presión hidrostática. Principios de Pascal y Arquímedes. Vasos comunicantes. Unidades de presión. Hidrodinámica: caudal, velocidad, ecuación de continuidad y teorema de Bernoulli. Régimen laminar y turbulento. Rozamiento y pérdidas de carga. Presión estática, dinámica y residual. Conducciones hidráulicas utilizadas en los servicios de extinción de incendios. Bombas centrífugas instaladas en vehículos de bomberos: principio de funcionamiento, curva característica y funcionamiento en serie y en paralelo. Aspiración e impulsión. Cebado de bombas. Cavitación. Golpe de ariete. Lanzas de extinción. Relación entre presión, caudal y alcance."
+        }
+      ]
+    }
+  ]
+}

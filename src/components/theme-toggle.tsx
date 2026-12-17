@@ -3,6 +3,7 @@
 import { useSyncExternalStore } from 'react'
 import { useTheme } from 'next-themes'
 import { Moon, Sun } from 'lucide-react'
+import { cn } from '@/lib/utils'
 import { Button } from './ui/button'
 
 const subscribe = () => () => {}
@@ -16,7 +17,7 @@ function useIsClient() {
   )
 }
 
-export function ThemeToggle() {
+export function ThemeToggle({ className }: { className?: string }) {
   const { resolvedTheme, setTheme } = useTheme()
   const isClient = useIsClient()
 
@@ -28,7 +29,7 @@ export function ThemeToggle() {
         variant="ghost"
         size="icon"
         aria-label="Cambiar tema"
-        className="pointer-events-none"
+        className={cn('pointer-events-none', className)}
         suppressHydrationWarning
       >
         <Sun className="h-4 w-4" />
@@ -42,7 +43,8 @@ export function ThemeToggle() {
     <Button
       variant="ghost"
       size="icon"
-      aria-label={isDark ? 'Cambiar a modo claro' : 'Cambiar a modo oscuro'}
+      aria-label={isDark ? 'Cambiar a modo claro' : 'Cambiar a modo oscuro (guardia nocturna)'}
+      className={className}
       onClick={() => setTheme(isDark ? 'light' : 'dark')}
     >
       {isDark ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}

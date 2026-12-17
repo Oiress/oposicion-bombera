@@ -1,9 +1,11 @@
 'use client'
 
 import { useEffect } from 'react'
-import { registerUnloadSave, UNLOAD_PRIORITY } from './unload-saver'
+import { getSupabase } from '@/lib/supabase/client'
+import { registerUnloadSave, UNLOAD_PRIORITY, type PendingSave } from './unload-saver'
+import { progressSave } from './viewer-data'
 
-/** Id del contenedor con scroll del visor (definido en app/temas/[slug]/page.tsx). */
+/** Id del contenedor con scroll del visor (lo pone components/tema/tema-page.tsx). */
 export const SCROLL_CONTAINER_ID = 'content-scroll-container'
 
 /**
@@ -58,25 +60,21 @@ function measure(container: HTMLElement | null): ProgressSnapshot {
   }
 }
 
-function progressBody(snapshot: ProgressSnapshot): string {
-  return JSON.stringify({
-    scroll_percent: snapshot.scrollPercent,
-    last_paragraph_id: snapshot.lastPid,
-  })
+/** Fila de progreso para `snapshot`, o null si ya no hay sesión. */
+function progressRow(temaId: number, snapshot: ProgressSnapshot): PendingSave | null {
+  try {
+    return progressSave(temaId, snapshot.scrollPercent, snapshot.lastPid)
+  } catch {
+    return null
+  }
 }
 
-function progressUrl(temaId: number) {
-  return `/api/progress/${temaId}`
-}
-
-function sendProgress(temaId: number, snapshot: ProgressSnapshot) {
-  return fetch(progressUrl(temaId), {
-    method: 'PUT',
-    headers: { 'Content-Type': 'application/json' },
-    body: progressBody(snapshot),
-  }).catch(() => {
-    // El progreso es best-effort: se reintenta en el siguiente intervalo.
-  })
+function sendProgress(temaId: number, snapshot: ProgressSnapshot): void {
+  const save = progressRow(temaId, snapshot)
+  const supabase = getSupabase()
+  if (!save || save.table !== 'progress' || !supabase) return
+  // El progreso es best-effort: si falla, se reintenta en el siguiente intervalo.
+  void Promise.resolve(supabase.from('progress').upsert(save.row)).catch(() => {})
 }
 
 function sameSnapshot(a: ProgressSnapshot, b: ProgressSnapshot) {
@@ -136,7 +134,7 @@ export function useProgressTracker({ temaId, enabled }: UseProgressTrackerOption
       const snapshot = pendingSnapshot()
       if (!snapshot) return
       lastSaved = snapshot
-      void sendProgress(temaId, snapshot)
+      sendProgress(temaId, snapshot)
     }
 
     target.addEventListener('scroll', onScroll, { passive: true })
@@ -144,7 +142,7 @@ export function useProgressTracker({ temaId, enabled }: UseProgressTrackerOption
       priority: UNLOAD_PRIORITY.progress,
       peek: () => {
         const snapshot = pendingSnapshot()
-        return snapshot ? { url: progressUrl(temaId), body: progressBody(snapshot) } : null
+        return snapshot ? progressRow(temaId, snapshot) : null
       },
       markSent: () => {
         lastSaved = current

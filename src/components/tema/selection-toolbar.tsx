@@ -5,7 +5,9 @@ import { createPortal } from 'react-dom'
 import {
   HIGHLIGHT_COLORS,
   HIGHLIGHT_COLOR_LABELS,
+  HIGHLIGHT_COLOR_MEANINGS,
   HIGHLIGHT_COLOR_ORDER,
+  highlightColorTitle,
   type HighlightColor,
 } from './highlight-colors'
 import { MessageSquare } from 'lucide-react'
@@ -40,10 +42,10 @@ export function SelectionToolbar({ position, onHighlight, onNote, onClose }: Sel
       ref={ref}
       role="toolbar"
       aria-label="Subrayar o anotar la selección"
-      className="fixed z-50 flex items-center gap-1 bg-background border rounded-lg shadow-lg p-1.5"
+      className="fixed z-50 flex items-center gap-1.5 rounded-lg border border-input bg-popover p-1.5 text-popover-foreground shadow-lg"
       style={{
         // Centrada sobre la selección, sin salirse de la pantalla
-        left: Math.min(Math.max(position.x, 110), window.innerWidth - 110),
+        left: Math.min(Math.max(position.x, 130), window.innerWidth - 130),
         top: Math.max(position.y - 48, 8),
         transform: 'translateX(-50%)',
       }}
@@ -55,9 +57,10 @@ export function SelectionToolbar({ position, onHighlight, onNote, onClose }: Sel
           onMouseDown={(e) => e.preventDefault()}
           onClick={() => onHighlight(color)}
           type="button"
-          className="size-6 rounded-full border-2 border-border hover:scale-110 transition-transform"
+          className="size-7 rounded-full border-2 border-input outline-none transition-transform hover:scale-110 focus-visible:ring-3 focus-visible:ring-ring motion-reduce:transition-none"
           style={{ backgroundColor: HIGHLIGHT_COLORS[color] }}
-          aria-label={`Subrayar en ${HIGHLIGHT_COLOR_LABELS[color]}`}
+          title={highlightColorTitle(color)}
+          aria-label={`Subrayar en ${HIGHLIGHT_COLOR_LABELS[color]} (${HIGHLIGHT_COLOR_MEANINGS[color].toLowerCase()})`}
         />
       ))}
       <div className="w-px h-4 bg-border mx-0.5" />
@@ -65,7 +68,7 @@ export function SelectionToolbar({ position, onHighlight, onNote, onClose }: Sel
         type="button"
         onMouseDown={(e) => e.preventDefault()}
         onClick={onNote}
-        className="flex items-center gap-1 px-2 py-0.5 text-xs rounded hover:bg-muted transition-colors"
+        className="flex items-center gap-1 rounded px-2 py-1 text-xs font-semibold outline-none transition-colors hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring"
         aria-label="Añadir nota al párrafo"
       >
         <MessageSquare className="h-3 w-3" aria-hidden="true" />
