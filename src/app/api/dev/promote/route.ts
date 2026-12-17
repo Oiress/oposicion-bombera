@@ -1,10 +1,14 @@
 import { NextResponse } from 'next/server'
 import { createSupabaseServerClient, createSupabaseServiceClient } from '@/lib/supabase/server'
+import { supabaseUnavailableUnlessConfigured } from '@/lib/supabase/api'
 
 export async function POST() {
   if (process.env.NODE_ENV !== 'development') {
     return NextResponse.json({ error: 'Not found' }, { status: 404 })
   }
+
+  const unavailable = supabaseUnavailableUnlessConfigured()
+  if (unavailable) return unavailable
 
   const supabase = await createSupabaseServerClient()
   const {

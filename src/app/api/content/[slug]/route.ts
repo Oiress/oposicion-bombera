@@ -1,5 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { createSupabaseServerClient } from '@/lib/supabase/server'
+import { supabaseUnavailableResponse, supabaseUnavailableUnlessConfigured } from '@/lib/supabase/api'
+import { SupabaseTimeoutError, withTimeout } from '@/lib/supabase/timeout'
 import { serialize } from 'next-mdx-remote/serialize'
 import fs from 'fs/promises'
 import path from 'path'
@@ -92,6 +94,9 @@ export async function GET(
   request: NextRequest,
   { params }: { params: Promise<{ slug: string }> }
 ) {
+  const unavailable = supabaseUnavailableUnlessConfigured()
+  if (unavailable) return unavailable
+
   const { slug: rawSlug } = await params
 
   // 1. Validar el formato del slug ANTES de tocar la base de datos o el disco
@@ -103,32 +108,40 @@ export async function GET(
 
   const supabase = await createSupabaseServerClient()
 
-  // 2. El tema debe existir en la tabla y estar publicado
-  const { data: temaRaw, error: temaError } = await supabase
-    .from('temas')
-    .select('*')
-    .eq('slug', slug)
-    .maybeSingle()
-
-  if (temaError) {
-    console.error('[api/content] error leyendo el tema', { slug, code: temaError.code, message: temaError.message })
-    return NextResponse.json({ error: 'Tema no encontrado' }, { status: 404 })
-  }
-
-  const tema = temaRaw as Tema | null
-
-  if (!tema || !tema.published) {
-    return NextResponse.json({ error: 'Tema no encontrado' }, { status: 404 })
-  }
-
-  // 3. Rol del usuario (los invitados ven el tema gratuito completo y el teaser del resto)
+  // 2 y 3, con límite de tiempo: si Supabase no responde, 503 en vez de
+  // dejar la petición colgada (o devolver un 404 falso).
+  let tema: Tema | null
   let role: AccessRole = 'guest'
-  const {
-    data: { user },
-  } = await supabase.auth.getUser()
+  try {
+    // 2. El tema debe existir en la tabla y estar publicado
+    const { data: temaRaw, error: temaError } = await withTimeout(
+      supabase.from('temas').select('*').eq('slug', slug).maybeSingle(),
+      '[api/content] tema'
+    )
 
-  if (user) {
-    role = await getUserRole(supabase, user.id)
+    if (temaError) {
+      console.error('[api/content] error leyendo el tema', { slug, code: temaError.code, message: temaError.message })
+      return supabaseUnavailableResponse()
+    }
+
+    tema = temaRaw as Tema | null
+
+    if (!tema || !tema.published) {
+      return NextResponse.json({ error: 'Tema no encontrado' }, { status: 404 })
+    }
+
+    // 3. Rol del usuario (los invitados ven el tema gratuito completo y el teaser del resto)
+    const {
+      data: { user },
+    } = await withTimeout(supabase.auth.getUser(), '[api/content] getUser')
+
+    if (user) {
+      role = await withTimeout(getUserRole(supabase, user.id), '[api/content] rol')
+    }
+  } catch (error) {
+    if (!(error instanceof SupabaseTimeoutError)) throw error
+    console.error(error.message)
+    return supabaseUnavailableResponse()
   }
 
   // 4. Acceso: regla única de src/lib/access.ts
