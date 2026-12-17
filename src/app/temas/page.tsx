@@ -1,23 +1,48 @@
+import { unstable_rethrow } from 'next/navigation'
 import { createSupabaseServerClient } from '@/lib/supabase/server'
+import { isSupabaseConfigured } from '@/lib/supabase/env'
+import { withTimeout } from '@/lib/supabase/timeout'
 import { TemaCard } from '@/components/tema-card'
 import type { Metadata } from 'next'
+import type { Tema } from '@/types/database'
 
 export const metadata: Metadata = {
   title: 'Temario — CEIS Murcia Oposiciones',
   description: 'Todos los temas de la oposición al CEIS Murcia, parte general y específica.',
 }
 
-export default async function TemasPage() {
-  const supabase = await createSupabaseServerClient()
-  const { data: temas, error } = await supabase
-    .from('temas')
-    .select('*')
-    .order('orden', { ascending: true })
+/** Lista de temas, o null si Supabase no está configurado, falla o tarda. */
+async function getTemas(): Promise<Tema[] | null> {
+  if (!isSupabaseConfigured()) return null
+  try {
+    const supabase = await createSupabaseServerClient()
+    const { data, error } = await withTimeout(
+      supabase.from('temas').select('*').order('orden', { ascending: true }),
+      '[temas] listado'
+    )
+    if (error) {
+      console.error('[temas] Error al cargar el temario:', error)
+      return null
+    }
+    return data
+  } catch (error) {
+    // Deja pasar los errores internos de Next (p. ej. el de cookies() al prerenderizar).
+    unstable_rethrow(error)
+    console.error('[temas] Error al cargar el temario:', error)
+    return null
+  }
+}
 
-  if (error || !temas) {
+export default async function TemasPage() {
+  const temas = await getTemas()
+
+  if (!temas) {
     return (
-      <div className="container mx-auto px-4 py-16 text-center text-muted-foreground">
-        Error al cargar el temario. Inténtalo de nuevo más tarde.
+      <div className="container mx-auto max-w-xl px-4 py-16 text-center">
+        <h1 className="mb-3 text-2xl font-bold tracking-tight">Temario</h1>
+        <p className="text-muted-foreground" role="status">
+          Ahora mismo no podemos mostrar el temario. Inténtalo de nuevo en unos minutos.
+        </p>
       </div>
     )
   }
