@@ -1,5 +1,5 @@
 import { createServerClient } from '@supabase/ssr'
-import type { User } from '@supabase/supabase-js'
+import { isAuthRetryableFetchError, type AuthError, type User } from '@supabase/supabase-js'
 import { NextResponse, type NextRequest } from 'next/server'
 import { getSupabasePublicEnv } from '@/lib/supabase/env'
 
@@ -59,7 +59,7 @@ function redirectToLogin(
 
 /** getUser() con límite de tiempo; si lanza, falla o tarda, devuelve null. */
 async function getUserSafely(
-  getUser: () => Promise<{ data: { user: User | null } }>
+  getUser: () => Promise<{ data: { user: User | null }; error: AuthError | null }>
 ): Promise<User | null> {
   let timer: ReturnType<typeof setTimeout> | undefined
   const timeout = new Promise<null>((resolve) => {
@@ -70,7 +70,14 @@ async function getUserSafely(
   })
 
   try {
-    return await Promise.race([getUser().then(({ data }) => data.user ?? null), timeout])
+    const user = getUser().then(({ data, error }) => {
+      // Red caída o petición cancelada por SUPABASE_FETCH_TIMEOUT_MS.
+      if (isAuthRetryableFetchError(error)) {
+        console.warn('[proxy] Supabase no respondió a tiempo o no está accesible; sigo sin refrescar sesión:', error.message)
+      }
+      return data.user ?? null
+    })
+    return await Promise.race([user, timeout])
   } catch (error) {
     console.error('[proxy] Error al refrescar la sesión de Supabase:', error)
     return null
