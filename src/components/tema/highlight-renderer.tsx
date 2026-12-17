@@ -21,6 +21,7 @@ import {
   type HighlightColor,
 } from './highlight-colors'
 import type { Annotation } from '@/types/database'
+import { errorDetail, isNotFound, jsonOrThrow, readApiError } from './api-error'
 
 /*
  * Subrayados con solapamiento por "mezcla óptica".
@@ -31,7 +32,32 @@ import type { Annotation } from '@/types/database'
  * sus hijos y solo se envuelven los tramos de texto afectados en <mark>
  * anidados (el subrayado más antiguo fuera, el más reciente dentro). Así se
  * conservan negritas, enlaces, viñetas y el propio elemento de bloque.
+ *
+ * Interacción: en cada tramo solo el <mark> más interno es un botón (abre el
+ * editor). Nunca hay botones anidados ni botones dentro de enlaces:
+ * - dentro de un <a> los <mark> son solo visuales (el clic sigue el enlace);
+ * - si un bloque anotable está dentro de otro (p. ej. <li><p>) y los dos
+ *   tienen subrayado en el mismo tramo, el <mark> del bloque exterior deja de
+ *   ser botón en ese tramo y manda el del interior.
  */
+
+/** Elementos interactivos: dentro de ellos los <mark> no pueden ser botones. */
+const INTERACTIVE_TAGS = new Set(['a', 'button'])
+
+/** Props que hacen de un <mark> un botón (ver `renderMarks`). */
+const MARK_BUTTON_PROPS = {
+  role: 'button',
+  tabIndex: 0,
+  'aria-haspopup': 'dialog' as const,
+  title: 'Editar subrayado',
+}
+
+const MARK_PLAIN_PROPS = {
+  role: undefined,
+  tabIndex: undefined,
+  'aria-haspopup': undefined,
+  title: undefined,
+}
 
 /** Elementos cuyo texto cuenta para los offsets pero que no se pueden envolver en <mark>. */
 const NO_WRAP_TAGS = new Set(['svg', 'math', 'script', 'style', 'textarea', 'select', 'option'])
@@ -45,6 +71,10 @@ interface WalkState {
   offset: number
   boundaries: number[]
   highlights: ValidHighlight[]
+  /** Dentro de un enlace u otro elemento interactivo. */
+  inInteractive: boolean
+  /** <mark> con rol de botón creados hasta ahora. */
+  buttons: number
 }
 
 type ElementWithChildren = ReactElement<{ children?: ReactNode }>
@@ -57,27 +87,22 @@ function textLength(node: ReactNode): number {
   return 0
 }
 
-function renderMarks(text: string, active: ValidHighlight[]): ReactNode {
+function renderMarks(text: string, active: ValidHighlight[], state: WalkState): ReactNode {
   let node: ReactNode = text
   for (let d = active.length - 1; d >= 0; d--) {
     const h = active[d]
     const color = (h.color ?? 'yellow') as HighlightColor
-    const innermost = d === active.length - 1
+    // Solo el <mark> más interno (subrayado más reciente) es interactivo, y
+    // nunca dentro de un enlace.
+    const isButton = d === active.length - 1 && !state.inInteractive
+    if (isButton) state.buttons++
     node = (
       <mark
         data-highlight-id={h.id}
         data-highlight-color={color}
         className="highlight-mark"
         style={{ backgroundColor: HIGHLIGHT_COLORS[color] }}
-        // Solo el <mark> más interno (subrayado más reciente) es interactivo
-        {...(innermost
-          ? {
-              role: 'button',
-              tabIndex: 0,
-              'aria-haspopup': 'dialog' as const,
-              title: 'Editar subrayado',
-            }
-          : {})}
+        {...(isButton ? MARK_BUTTON_PROPS : {})}
       >
         {node}
       </mark>
@@ -104,7 +129,7 @@ function wrapText(text: string, state: WalkState): ReactNode {
       out.push(slice)
     } else {
       changed = true
-      out.push(<Fragment key={from}>{renderMarks(slice, active)}</Fragment>)
+      out.push(<Fragment key={from}>{renderMarks(slice, active, state)}</Fragment>)
     }
   }
   if (!changed) return text
@@ -123,7 +148,22 @@ function walk(children: ReactNode, state: WalkState): ReactNode {
       state.offset += textLength(el.props.children)
       return el
     }
-    return cloneElement(el, undefined, walk(el.props.children, state))
+
+    const isInteractive = typeof el.type === 'string' && INTERACTIVE_TAGS.has(el.type)
+    const wasInInteractive = state.inInteractive
+    if (isInteractive) state.inInteractive = true
+    const buttonsBefore = state.buttons
+    const children = walk(el.props.children, state)
+    state.inInteractive = wasInInteractive
+
+    // <mark> de un bloque exterior que ahora contiene botones de este bloque:
+    // deja de ser botón para no anidarlos.
+    const isOuterMark =
+      el.type === 'mark' && !!(el.props as Record<string, unknown>)['data-highlight-id']
+    if (isOuterMark && state.buttons > buttonsBefore) {
+      return cloneElement(el, MARK_PLAIN_PROPS as Partial<{ children?: ReactNode }>, children)
+    }
+    return cloneElement(el, undefined, children)
   })
 }
 
@@ -153,7 +193,13 @@ export function HighlightedContent({ pid, children }: { pid: string; children: R
     const boundaries = [...new Set(valid.flatMap((h) => [h.range_start, h.range_end]))].sort(
       (a, b) => a - b,
     )
-    return walk(children, { offset: 0, boundaries, highlights: valid })
+    return walk(children, {
+      offset: 0,
+      boundaries,
+      highlights: valid,
+      inInteractive: false,
+      buttons: 0,
+    })
   }, [children, highlights])
 
   return <>{content}</>
@@ -216,29 +262,44 @@ export function HighlightEditor({
 
   async function handleColorChange(color: HighlightColor) {
     if (!highlight) return
+    const id = highlight.id
     onClose()
     try {
-      const res = await fetch(`/api/annotations/${highlight.id}`, {
+      const res = await fetch(`/api/annotations/${id}`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ color }),
       })
-      if (!res.ok) throw new Error()
-      updateAnnotation(highlight.id, { color })
-    } catch {
-      toast.error('Error al cambiar el color')
+      const data = await jsonOrThrow<{ annotation?: Annotation }>(res)
+      updateAnnotation(id, data.annotation ?? { color })
+    } catch (error) {
+      if (isNotFound(error)) {
+        // Ya no existe (borrado desde otro dispositivo): se quita de la vista.
+        removeAnnotation(id)
+        toast.error('Este subrayado ya no existe', {
+          description: 'Se había borrado desde otra sesión.',
+        })
+        return
+      }
+      toast.error('Error al cambiar el color', { description: errorDetail(error) })
     }
   }
 
   async function handleDelete() {
     if (!highlight) return
+    const id = highlight.id
     onClose()
     try {
-      const res = await fetch(`/api/annotations/${highlight.id}`, { method: 'DELETE' })
-      if (!res.ok) throw new Error()
-      removeAnnotation(highlight.id)
-    } catch {
-      toast.error('Error al eliminar el subrayado')
+      const res = await fetch(`/api/annotations/${id}`, { method: 'DELETE' })
+      if (!res.ok) throw await readApiError(res)
+      removeAnnotation(id)
+    } catch (error) {
+      // Un 404 es que ya estaba borrado: el resultado es el que se quería.
+      if (isNotFound(error)) {
+        removeAnnotation(id)
+        return
+      }
+      toast.error('Error al eliminar el subrayado', { description: errorDetail(error) })
     }
   }
 
