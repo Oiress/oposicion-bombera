@@ -1,6 +1,7 @@
 'use client'
 
 import { useState, useTransition } from 'react'
+import Link from 'next/link'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { resetPasswordSchema, type ResetPasswordInput } from '@/app/auth/schemas'
@@ -12,6 +13,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 
 export function ResetPasswordForm({ email }: { email: string | null }) {
   const [serverError, setServerError] = useState<string | null>(null)
+  const [linkExpired, setLinkExpired] = useState(false)
   const [isPending, startTransition] = useTransition()
 
   const {
@@ -24,6 +26,7 @@ export function ResetPasswordForm({ email }: { email: string | null }) {
 
   function onSubmit(data: ResetPasswordInput) {
     setServerError(null)
+    setLinkExpired(false)
     const formData = new FormData()
     formData.set('password', data.password)
     formData.set('confirmPassword', data.confirmPassword)
@@ -32,6 +35,7 @@ export function ResetPasswordForm({ email }: { email: string | null }) {
       const result = await resetPasswordAction(formData)
       if (result && 'error' in result) {
         setServerError(result.error)
+        setLinkExpired(result.code === 'recovery_link_invalid')
       }
     })
   }
@@ -92,6 +96,14 @@ export function ResetPasswordForm({ email }: { email: string | null }) {
                 role="alert"
               >
                 {serverError}
+                {linkExpired && (
+                  <Link
+                    href="/recuperar-contrasena"
+                    className="mt-2 block font-medium underline underline-offset-4"
+                  >
+                    Pedir un enlace nuevo
+                  </Link>
+                )}
               </div>
             )}
 

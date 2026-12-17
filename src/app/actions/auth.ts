@@ -9,7 +9,11 @@ import { safeNextPath } from '@/app/auth/redirect'
 import { getSiteOrigin } from '@/app/auth/site-url'
 import { getRecentRecoverySession } from '@/app/auth/recovery'
 
-export type AuthActionResult = { error: string } | { message: string } | undefined
+/** `code` solo cuando el formulario debe reaccionar a un error concreto. */
+export type AuthActionResult =
+  | { error: string; code?: 'recovery_link_invalid' }
+  | { message: string }
+  | undefined
 
 const RESET_PASSWORD_PATH = '/restablecer-contrasena'
 
@@ -152,7 +156,9 @@ export async function resetPasswordAction(formData: FormData): Promise<AuthActio
   const supabase = await createSupabaseServerClient()
   const recovery = await getRecentRecoverySession(supabase)
   if (!recovery.ok) {
-    return { error: recovery.reason === 'unavailable' ? SERVICE_UNAVAILABLE : RECOVERY_LINK_INVALID }
+    return recovery.reason === 'unavailable'
+      ? { error: SERVICE_UNAVAILABLE }
+      : { error: RECOVERY_LINK_INVALID, code: 'recovery_link_invalid' }
   }
 
   const { error } = await supabase.auth.updateUser({ password: result.data.password })
