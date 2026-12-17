@@ -1,18 +1,42 @@
 'use client'
 
-import { useEffect, useState, useRef, useCallback } from 'react'
+import {
+  Children,
+  createContext,
+  isValidElement,
+  memo,
+  useCallback,
+  useContext,
+  useEffect,
+  useLayoutEffect,
+  useId,
+  useMemo,
+  useRef,
+  useState,
+  type ElementType,
+  type HTMLAttributes,
+  type ReactNode,
+} from 'react'
 import { MDXRemote, type MDXRemoteSerializeResult } from 'next-mdx-remote'
+import { toast } from 'sonner'
+import type { MDXComponents } from 'mdx/types'
 import { PaywallOverlay } from '@/components/paywall-overlay'
-import { useViewerStore } from '@/store/viewer-store'
+import { cn } from '@/lib/utils'
+import { useTemaVisit, useViewerStore, type ViewerRole } from '@/store/viewer-store'
+import { errorDetail, jsonOrThrow } from './api-error'
 import { DrawingCanvas } from './drawing-canvas'
 import { DrawingToolbar } from './drawing-toolbar'
 import { SelectionToolbar } from './selection-toolbar'
 import { NoteMarginIcon } from './note-margin-icon'
-import { HighlightRenderer } from './highlight-renderer'
-import { useProgressTracker } from './progress-tracker'
-import { toast } from 'sonner'
+import {
+  HighlightEditor,
+  HighlightedContent,
+  textOffsetWithin,
+  type HighlightEditorTarget,
+} from './highlight-renderer'
+import type { HighlightColor } from './highlight-colors'
+import { getScrollContainer, useProgressTracker } from './progress-tracker'
 import type { Annotation, TocItem } from '@/types/database'
-import type { MDXComponents } from 'mdx/types'
 
 interface ContentResponse {
   source: MDXRemoteSerializeResult
@@ -22,17 +46,16 @@ interface ContentResponse {
   toc: TocItem[]
 }
 
+interface ProgressResponse {
+  scroll_percent: number
+  last_paragraph_id: string | null
+}
+
 interface TemaViewerProps {
   slug: string
   temaId: number
-  userRole: 'guest' | 'free' | 'premium'
+  userRole: ViewerRole
   canAnnotate: boolean
-}
-
-interface ParagraphProps {
-  children?: React.ReactNode
-  'data-pid'?: string
-  [key: string]: unknown
 }
 
 interface SelectionState {
@@ -42,120 +65,315 @@ interface SelectionState {
   rangeEnd: number
 }
 
-export function TemaViewer({ slug, temaId, userRole, canAnnotate }: TemaViewerProps) {
+// ── Componentes MDX (estables: definidos fuera del render) ────────────────────
+
+interface AnnotationContextValue {
+  temaId: number
+  canAnnotate: boolean
+}
+
+const AnnotationContext = createContext<AnnotationContextValue | null>(null)
+
+type BlockProps = HTMLAttributes<HTMLElement> & { 'data-pid'?: string; children?: ReactNode }
+
+/** ¿El primer hijo con contenido es otro bloque anotable? (p. ej. <blockquote><p>) */
+function startsWithAnnotatableBlock(children: ReactNode): boolean {
+  for (const child of Children.toArray(children)) {
+    if (typeof child === 'string' && child.trim() === '') continue
+    return isValidElement<{ 'data-pid'?: string }>(child) && !!child.props['data-pid']
+  }
+  return false
+}
+
+function makeAnnotatableBlock(tag: string, renderAs: ElementType = tag as ElementType) {
+  const Tag = renderAs
+  const isHeading = /^h[1-6]$/.test(tag)
+  function AnnotatableBlock({ children, className, ...props }: BlockProps) {
+    const ctx = useContext(AnnotationContext)
+    const labelId = useId()
+    const pid = props['data-pid']
+    if (!pid || !ctx?.canAnnotate) {
+      return (
+        <Tag className={className} {...props}>
+          {children}
+        </Tag>
+      )
+    }
+    const icon = (
+      <NoteMarginIcon
+        pid={pid}
+        temaId={ctx.temaId}
+        onlyIfNote={startsWithAnnotatableBlock(children)}
+      />
+    )
+    const content = <HighlightedContent pid={pid}>{children}</HighlightedContent>
+    if (isHeading) {
+      // El nombre accesible del encabezado es solo su texto, sin el
+      // "Añadir nota al párrafo" del botón que lleva dentro.
+      return (
+        <Tag className={cn('group/block', className)} {...props} aria-labelledby={labelId}>
+          {icon}
+          <span id={labelId}>{content}</span>
+        </Tag>
+      )
+    }
+    return (
+      <Tag className={cn('group/block', className)} {...props}>
+        {icon}
+        {content}
+      </Tag>
+    )
+  }
+  AnnotatableBlock.displayName = `AnnotatableBlock(${tag})`
+  return AnnotatableBlock
+}
+
+const MDX_COMPONENTS: MDXComponents = {
+  p: makeAnnotatableBlock('p'),
+  // El título de la página ya es el <h1>: el h1 del MDX baja a <h2>.
+  h1: makeAnnotatableBlock('h1', 'h2'),
+  h2: makeAnnotatableBlock('h2'),
+  h3: makeAnnotatableBlock('h3'),
+  h4: makeAnnotatableBlock('h4'),
+  h5: makeAnnotatableBlock('h5'),
+  h6: makeAnnotatableBlock('h6'),
+  li: makeAnnotatableBlock('li'),
+  blockquote: makeAnnotatableBlock('blockquote'),
+}
+
+/** El MDX solo se vuelve a renderizar si cambia el contenido. */
+const TemaMdx = memo(function TemaMdx({ source }: { source: MDXRemoteSerializeResult }) {
+  return <MDXRemote {...source} components={MDX_COMPONENTS} />
+})
+
+// ── Visor ─────────────────────────────────────────────────────────────────────
+
+/** Cada tema monta un visor nuevo (estado local limpio). */
+export function TemaViewer(props: TemaViewerProps) {
+  return <TemaViewerInner key={`${props.slug}:${props.temaId}`} {...props} />
+}
+
+function TemaViewerInner({ slug, temaId, userRole, canAnnotate }: TemaViewerProps) {
   const [data, setData] = useState<ContentResponse | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [selection, setSelection] = useState<SelectionState | null>(null)
+  const [editing, setEditing] = useState<HighlightEditorTarget | null>(null)
+  // undefined = cargando; null = sin progreso guardado (o invitado);
+  // 'error' = no se pudo leer (y entonces no se guarda, para no pisarlo).
+  const [progress, setProgress] = useState<ProgressResponse | null | 'error' | undefined>(
+    undefined,
+  )
   const contentRef = useRef<HTMLDivElement>(null)
+  const restoredRef = useRef(false)
 
-  const { setAnnotations, setToc, addAnnotation, drawingMode } = useViewerStore()
+  const setUserRole = useViewerStore((s) => s.setUserRole)
+  const setAnnotations = useViewerStore((s) => s.setAnnotations)
+  const setToc = useViewerStore((s) => s.setToc)
+  const addAnnotation = useViewerStore((s) => s.addAnnotation)
+  const setOpenNotePid = useViewerStore((s) => s.setOpenNotePid)
+  const drawingMode = useViewerStore((s) => s.drawingMode)
 
   const isAuthenticated = userRole !== 'guest'
-  useProgressTracker({ temaId, enabled: isAuthenticated })
+  const annotationContext = useMemo(() => ({ temaId, canAnnotate }), [temaId, canAnnotate])
 
-  // Fetch content
+  // Cada visita empieza con el estado compartido limpio (y se limpia al salir).
+  useTemaVisit(temaId)
+  useLayoutEffect(() => {
+    setUserRole(userRole)
+  }, [temaId, userRole, setUserRole])
+
+  // Contenido
   useEffect(() => {
-    async function fetchContent() {
-      try {
-        const res = await fetch(`/api/content/${slug}`)
-        if (!res.ok) { setError('No se pudo cargar el contenido de este tema.'); return }
-        const json = await res.json() as ContentResponse
+    let cancelled = false
+    fetch(`/api/content/${slug}`)
+      .then(async (res) => {
+        if (cancelled) return
+        if (!res.ok) {
+          setError('No se pudo cargar el contenido de este tema.')
+          return
+        }
+        const json = (await res.json()) as ContentResponse
+        if (cancelled) return
         setData(json)
-        setToc(json.toc ?? [])
-      } catch {
-        setError('Error de red al cargar el contenido.')
-      } finally {
-        setLoading(false)
-      }
+        if (useViewerStore.getState().temaId === temaId) setToc(json.toc ?? [])
+      })
+      .catch(() => {
+        if (!cancelled) setError('Error de red al cargar el contenido.')
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false)
+      })
+    return () => {
+      cancelled = true
     }
-    void fetchContent()
-  }, [slug, setToc])
+  }, [slug, temaId, setToc])
 
-  // Fetch annotations
+  // Anotaciones
   useEffect(() => {
     if (!canAnnotate) return
-    void fetch(`/api/annotations?temaId=${temaId}`)
-      .then((r) => r.ok ? r.json() : null)
-      .then((d: { annotations: Annotation[] } | null) => {
-        if (d?.annotations) setAnnotations(d.annotations)
+    let cancelled = false
+    fetch(`/api/annotations?temaId=${temaId}`)
+      .then((r) => jsonOrThrow<{ annotations?: Annotation[] }>(r))
+      .then((d) => {
+        if (cancelled || useViewerStore.getState().temaId !== temaId) return
+        if (Array.isArray(d?.annotations)) setAnnotations(d.annotations)
       })
+      .catch((error: unknown) => {
+        if (!cancelled) {
+          toast.error('No se han podido cargar tus subrayados y notas', {
+            description: errorDetail(error),
+          })
+        }
+      })
+    return () => {
+      cancelled = true
+    }
   }, [temaId, canAnnotate, setAnnotations])
 
-  // Fetch progress and scroll to last position
+  // Progreso guardado
   useEffect(() => {
     if (!isAuthenticated) return
-    void fetch(`/api/progress/${temaId}`)
-      .then((r) => r.ok ? r.json() : null)
-      .then((progress: { scroll_percent: number; last_paragraph_id: string | null } | null) => {
-        console.log('[progress] loaded', progress)
-        const willShow = !!progress && progress.scroll_percent > 5 && !!progress.last_paragraph_id
-        console.log('[progress] toast check', {
-          lastParagraphId: progress?.last_paragraph_id ?? null,
-          scrollPercent: progress?.scroll_percent ?? null,
-          willShow,
-        })
-        if (!willShow) return
-        toast('Continuando donde lo dejaste', {
-          action: {
-            label: 'Ir al inicio',
-            onClick: () => window.scrollTo({ top: 0, behavior: 'smooth' }),
-          },
-        })
-        setTimeout(() => {
-          const pid = progress.last_paragraph_id
-          if (pid) {
-            document.querySelector(`[data-pid="${pid}"]`)?.scrollIntoView({ behavior: 'smooth' })
-          }
-        }, 800)
+    let cancelled = false
+    fetch(`/api/progress/${temaId}`)
+      .then((r) => jsonOrThrow<ProgressResponse | null>(r))
+      .then((p) => {
+        if (!cancelled) setProgress(p ?? null)
       })
+      .catch(() => {
+        // Sin lectura no se sabe dónde iba: no se restaura ni se guarda nada.
+        if (!cancelled) setProgress('error')
+      })
+    return () => {
+      cancelled = true
+    }
   }, [temaId, isAuthenticated])
 
-  // Handle text selection
+  // "Continuando donde lo dejaste": restaura la posición en el contenedor con scroll
+  useEffect(() => {
+    if (restoredRef.current || !data || progress === undefined) return
+    if (
+      !progress ||
+      progress === 'error' ||
+      progress.scroll_percent <= 5 ||
+      !progress.last_paragraph_id
+    ) {
+      restoredRef.current = true
+      return
+    }
+
+    const container = getScrollContainer()
+    const pid = progress.last_paragraph_id
+    const frame = requestAnimationFrame(() => {
+      restoredRef.current = true
+      const el = contentRef.current?.querySelector<HTMLElement>(`[data-pid="${CSS.escape(pid)}"]`)
+      if (el) {
+        el.scrollIntoView({ behavior: 'smooth', block: 'center' })
+      } else if (container) {
+        const max = container.scrollHeight - container.clientHeight
+        container.scrollTo({ top: (max * progress.scroll_percent) / 100, behavior: 'smooth' })
+      } else {
+        return
+      }
+      toast('Continuando donde lo dejaste', {
+        action: {
+          label: 'Ir al inicio',
+          onClick: () => {
+            const c = getScrollContainer()
+            if (c) c.scrollTo({ top: 0, behavior: 'smooth' })
+            else window.scrollTo({ top: 0, behavior: 'smooth' })
+          },
+        },
+      })
+    })
+    return () => cancelAnimationFrame(frame)
+  }, [data, progress])
+
+  useProgressTracker({
+    temaId,
+    enabled:
+      isAuthenticated &&
+      !!data &&
+      !data.paywalled &&
+      progress !== undefined &&
+      progress !== 'error',
+  })
+
+  // Selección de texto → barra de subrayado
   const handleSelectionEnd = useCallback(() => {
     if (!canAnnotate || drawingMode) return
     const sel = window.getSelection()
-    if (!sel || sel.isCollapsed || !sel.rangeCount) { setSelection(null); return }
+    if (!sel || sel.isCollapsed || !sel.rangeCount) {
+      setSelection(null)
+      return
+    }
 
     const range = sel.getRangeAt(0)
     const container = contentRef.current
-    if (!container || !container.contains(range.commonAncestorContainer)) { setSelection(null); return }
-
-    // Find the closest [data-pid] ancestor
-    let node: Node | null = range.commonAncestorContainer
-    let pidEl: HTMLElement | null = null
-    while (node && node !== container) {
-      if (node instanceof HTMLElement && node.dataset.pid) { pidEl = node; break }
-      node = node.parentNode
+    if (!container || !container.contains(range.commonAncestorContainer)) {
+      setSelection(null)
+      return
     }
-    if (!pidEl) { setSelection(null); return }
 
-    const rect = range.getBoundingClientRect()
-    const pid = pidEl.dataset.pid!
-    const text = pidEl.textContent ?? ''
-    // Approximate character offsets using the selection text
-    const selText = sel.toString()
-    const rangeStart = text.indexOf(selText)
-    if (rangeStart < 0) { setSelection(null); return }
+    const closestBlock = (start: Node | null): HTMLElement | null => {
+      for (let node = start; node && node !== container; node = node.parentNode) {
+        if (node instanceof HTMLElement && node.dataset.pid) return node
+      }
+      return null
+    }
 
+    // Bloque anotable más cercano que contiene toda la selección. Si no lo hay
+    // (p. ej. con triple clic Chrome la acaba al inicio del bloque siguiente),
+    // se recorta la selección al bloque donde empieza.
+    let target = range
+    let pidEl = closestBlock(range.commonAncestorContainer)
+    if (!pidEl) {
+      pidEl = closestBlock(range.startContainer)
+      if (pidEl) {
+        target = range.cloneRange()
+        target.setEnd(pidEl, pidEl.childNodes.length)
+      }
+    }
+    const pid = pidEl?.dataset.pid
+    if (!pidEl || !pid) {
+      setSelection(null)
+      return
+    }
+
+    // Offsets a partir del Range real, relativos al texto del bloque
+    const rangeStart = textOffsetWithin(pidEl, target.startContainer, target.startOffset)
+    const rangeEnd = textOffsetWithin(pidEl, target.endContainer, target.endOffset)
+    if (rangeEnd <= rangeStart) {
+      setSelection(null)
+      return
+    }
+
+    const rect = target.getBoundingClientRect()
     setSelection({
       position: { x: rect.left + rect.width / 2, y: rect.top },
       pid,
       rangeStart,
-      rangeEnd: rangeStart + selText.length,
+      rangeEnd,
     })
   }, [canAnnotate, drawingMode])
 
   useEffect(() => {
+    // En táctil la selección se asienta después del touchend
+    const onTouchEnd = () => window.setTimeout(handleSelectionEnd, 50)
+    const onKeyUp = (e: KeyboardEvent) => {
+      if (e.shiftKey || e.key === 'Shift') handleSelectionEnd()
+    }
     document.addEventListener('mouseup', handleSelectionEnd)
-    document.addEventListener('touchend', handleSelectionEnd)
+    document.addEventListener('touchend', onTouchEnd)
+    document.addEventListener('keyup', onKeyUp)
     return () => {
       document.removeEventListener('mouseup', handleSelectionEnd)
-      document.removeEventListener('touchend', handleSelectionEnd)
+      document.removeEventListener('touchend', onTouchEnd)
+      document.removeEventListener('keyup', onKeyUp)
     }
   }, [handleSelectionEnd])
 
-  async function handleHighlight(color: 'yellow' | 'green' | 'pink' | 'blue') {
+  async function handleHighlight(color: HighlightColor) {
     if (!selection) return
     const { pid, rangeStart, rangeEnd } = selection
     setSelection(null)
@@ -174,57 +392,37 @@ export function TemaViewer({ slug, temaId, userRole, canAnnotate }: TemaViewerPr
           range_end: rangeEnd,
         }),
       })
-      if (!res.ok) throw new Error()
-      const { annotation } = await res.json() as { annotation: Annotation }
-      addAnnotation(annotation)
-    } catch {
-      toast.error('Error al guardar el subrayado')
+      const { annotation } = await jsonOrThrow<{ annotation: Annotation }>(res)
+      if (useViewerStore.getState().temaId === temaId) addAnnotation(annotation)
+    } catch (error) {
+      toast.error('Error al guardar el subrayado', { description: errorDetail(error) })
     }
   }
 
   function handleNoteFromSelection() {
-    // Just close toolbar; user needs to use the note icon on the paragraph
+    if (!selection) return
+    const { pid } = selection
     setSelection(null)
     window.getSelection()?.removeAllRanges()
-    if (selection) {
-      const el = document.querySelector<HTMLElement>(`[data-pid="${selection.pid}"]`)
-      if (el) {
-        const noteBtn = el.querySelector<HTMLButtonElement>('button[aria-label*="nota"]')
-        noteBtn?.click()
-      }
-    }
+    setOpenNotePid(pid)
   }
 
-  // Custom MDX components
-  function makeParagraphComponent(Tag: keyof React.JSX.IntrinsicElements) {
-    return function AnnotatableBlock({ children, 'data-pid': pid, ...props }: ParagraphProps) {
-      if (!pid) return <Tag {...props}>{children}</Tag>
-      return (
-        <div className="relative group" data-pid={pid}>
-          <NoteMarginIcon pid={pid} temaId={temaId} canAnnotate={canAnnotate} />
-          <HighlightRenderer pid={pid}>
-            <Tag {...props}>{children}</Tag>
-          </HighlightRenderer>
-        </div>
-      )
-    }
-  }
-
-  const components: MDXComponents = {
-    p: makeParagraphComponent('p') as MDXComponents['p'],
-    h1: makeParagraphComponent('h1') as MDXComponents['h1'],
-    h2: makeParagraphComponent('h2') as MDXComponents['h2'],
-    h3: makeParagraphComponent('h3') as MDXComponents['h3'],
-    h4: makeParagraphComponent('h4') as MDXComponents['h4'],
-    h5: makeParagraphComponent('h5') as MDXComponents['h5'],
-    h6: makeParagraphComponent('h6') as MDXComponents['h6'],
-    li: makeParagraphComponent('li') as MDXComponents['li'],
-    blockquote: makeParagraphComponent('blockquote') as MDXComponents['blockquote'],
+  // Clic o teclado sobre un subrayado → editor (cambiar color / borrar)
+  function openHighlightEditor(target: EventTarget | null) {
+    if (!canAnnotate || drawingMode || !(target instanceof Element)) return false
+    // Solo los <mark> que son botón (no los de dentro de un enlace, que siguen
+    // el enlace, ni los exteriores de subrayados anidados).
+    const mark = target.closest<HTMLElement>('mark[data-highlight-id][role="button"]')
+    if (!mark?.dataset.highlightId || !contentRef.current?.contains(mark)) return false
+    const sel = window.getSelection()
+    if (sel && !sel.isCollapsed) return false
+    setEditing({ id: mark.dataset.highlightId, anchor: mark })
+    return true
   }
 
   if (loading) {
     return (
-      <div className="animate-pulse space-y-4 py-8">
+      <div className="animate-pulse space-y-4 py-8" aria-busy="true" aria-label="Cargando tema">
         <div className="h-4 bg-muted rounded w-3/4" />
         <div className="h-4 bg-muted rounded w-full" />
         <div className="h-4 bg-muted rounded w-5/6" />
@@ -248,17 +446,32 @@ export function TemaViewer({ slug, temaId, userRole, canAnnotate }: TemaViewerPr
       <div ref={contentRef} className="relative">
         <DrawingCanvas temaId={temaId} canAnnotate={canAnnotate} />
 
-        <article
-          className="prose prose-slate dark:prose-invert max-w-none font-serif
-            prose-headings:font-sans prose-headings:font-bold
-            prose-a:text-[hsl(15,85%,50%)] prose-a:no-underline hover:prose-a:underline
-            prose-blockquote:border-l-[hsl(15,85%,50%)] prose-blockquote:bg-muted/50 prose-blockquote:rounded-r-lg prose-blockquote:py-0.5"
-          aria-label={`Contenido del tema: ${data.titulo}`}
-        >
-          <MDXRemote {...data.source} components={components} />
-        </article>
+        <AnnotationContext.Provider value={annotationContext}>
+          <article
+            className={cn(
+              'tema-content relative prose prose-slate dark:prose-invert max-w-none font-serif',
+              'prose-headings:font-sans prose-headings:font-bold',
+              'prose-a:text-[hsl(15,85%,50%)] prose-a:no-underline hover:prose-a:underline',
+              'prose-blockquote:border-l-[hsl(15,85%,50%)] prose-blockquote:bg-muted/50 prose-blockquote:rounded-r-lg prose-blockquote:py-0.5',
+              // Margen izquierdo reservado para el icono de nota (dentro del área visible)
+              canAnnotate && 'pl-8',
+            )}
+            aria-label={`Contenido del tema: ${data.titulo}`}
+            onClick={(e) => {
+              openHighlightEditor(e.target)
+            }}
+            onKeyDown={(e) => {
+              if (e.key !== 'Enter' && e.key !== ' ') return
+              if (openHighlightEditor(e.target)) e.preventDefault()
+            }}
+          >
+            <TemaMdx source={data.source} />
+          </article>
+        </AnnotationContext.Provider>
 
-        {data.paywalled && <PaywallOverlay />}
+        {data.paywalled && (
+          <PaywallOverlay isAuthenticated={isAuthenticated} nextPath={`/temas/${slug}`} />
+        )}
       </div>
 
       {selection && (
@@ -269,6 +482,8 @@ export function TemaViewer({ slug, temaId, userRole, canAnnotate }: TemaViewerPr
           onClose={() => setSelection(null)}
         />
       )}
+
+      {canAnnotate && <HighlightEditor target={editing} onClose={() => setEditing(null)} />}
     </div>
   )
 }

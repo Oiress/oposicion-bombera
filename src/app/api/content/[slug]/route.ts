@@ -1,12 +1,35 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { createSupabaseServerClient } from '@/lib/supabase/server'
+import { supabaseUnavailableResponse, supabaseUnavailableUnlessConfigured } from '@/lib/supabase/api'
+import { SupabaseTimeoutError, withTimeout } from '@/lib/supabase/timeout'
 import { serialize } from 'next-mdx-remote/serialize'
 import fs from 'fs/promises'
 import path from 'path'
-import type { Tema, UserRole, TocItem } from '@/types/database'
+import type { Tema, TocItem } from '@/types/database'
 import { computeParagraphId } from '@/lib/paragraph-id'
+import { getUserRole, hasTemaAccess, type AccessRole } from '@/lib/access'
+import { temaSlugSchema } from '@/lib/schemas'
 
-type Role = 'guest' | UserRole
+/** Carpeta raíz de los MDX. Nada fuera de aquí se puede leer desde esta ruta. */
+const CONTENT_ROOT = path.resolve(process.cwd(), 'content', 'temas')
+
+/**
+ * Ruta absoluta del MDX de un tema, o null si se sale de CONTENT_ROOT.
+ * slug: general-01-constitucion → content/temas/general/01-constitucion.mdx
+ * El slug ya viene validado con temaSlugSchema y debe existir en la tabla temas;
+ * esta comprobación es una segunda barrera por si cambia el formato.
+ */
+function resolveContentPath(slug: string, parte: string): string | null {
+  const prefix = `${parte}-`
+  if (!slug.startsWith(prefix)) return null
+  const filename = `${slug.slice(prefix.length)}.mdx`
+  const parteDir = path.resolve(CONTENT_ROOT, parte)
+  const filePath = path.resolve(parteDir, filename)
+  // Debe quedar exactamente en content/temas/<parte>/<fichero>.mdx
+  if (path.dirname(parteDir) !== CONTENT_ROOT) return null
+  if (path.dirname(filePath) !== parteDir) return null
+  return filePath
+}
 
 // ── Hast types (inline, avoids @types/hast dependency) ────────────────────────
 interface HastText {
@@ -71,61 +94,76 @@ export async function GET(
   request: NextRequest,
   { params }: { params: Promise<{ slug: string }> }
 ) {
-  const { slug } = await params
+  const unavailable = supabaseUnavailableUnlessConfigured()
+  if (unavailable) return unavailable
+
+  const { slug: rawSlug } = await params
+
+  // 1. Validar el formato del slug ANTES de tocar la base de datos o el disco
+  const slugParsed = temaSlugSchema.safeParse(rawSlug)
+  if (!slugParsed.success) {
+    return NextResponse.json({ error: 'Tema no válido' }, { status: 400 })
+  }
+  const slug = slugParsed.data
 
   const supabase = await createSupabaseServerClient()
 
-  // 1. Lookup tema
-  const { data: temaRaw, error: temaError } = await supabase
-    .from('temas')
-    .select('*')
-    .eq('slug', slug)
-    .single()
+  // 2 y 3, con límite de tiempo: si Supabase no responde, 503 en vez de
+  // dejar la petición colgada (o devolver un 404 falso).
+  let tema: Tema | null
+  let role: AccessRole = 'guest'
+  try {
+    // 2. El tema debe existir en la tabla y estar publicado
+    const { data: temaRaw, error: temaError } = await withTimeout(
+      supabase.from('temas').select('*').eq('slug', slug).maybeSingle(),
+      '[api/content] tema'
+    )
 
-  const tema = temaRaw as Tema | null
+    if (temaError) {
+      console.error('[api/content] error leyendo el tema', { slug, code: temaError.code, message: temaError.message })
+      return supabaseUnavailableResponse()
+    }
 
-  if (temaError || !tema || !tema.published) {
-    return NextResponse.json({ error: 'Not found' }, { status: 404 })
+    tema = temaRaw as Tema | null
+
+    if (!tema || !tema.published) {
+      return NextResponse.json({ error: 'Tema no encontrado' }, { status: 404 })
+    }
+
+    // 3. Rol del usuario (los invitados ven el tema gratuito completo y el teaser del resto)
+    const {
+      data: { user },
+    } = await withTimeout(supabase.auth.getUser(), '[api/content] getUser')
+
+    if (user) {
+      role = await withTimeout(getUserRole(supabase, user.id), '[api/content] rol')
+    }
+  } catch (error) {
+    if (!(error instanceof SupabaseTimeoutError)) throw error
+    console.error(error.message)
+    return supabaseUnavailableResponse()
   }
 
-  // 2. Determine user role
-  let role: Role = 'guest'
-  const {
-    data: { user },
-  } = await supabase.auth.getUser()
+  // 4. Acceso: regla única de src/lib/access.ts
+  const hasFullAccess = hasTemaAccess(role, tema)
 
-  if (user) {
-    const { data: profileRaw } = await supabase
-      .from('profiles')
-      .select('role')
-      .eq('id', user.id)
-      .single()
-
-    const profile = profileRaw as { role: UserRole } | null
-    role = profile?.role === 'premium' ? 'premium' : 'free'
+  // 5. Ruta del fichero, comprobada dentro de content/temas
+  const filePath = resolveContentPath(slug, tema.parte)
+  if (!filePath) {
+    console.error('[api/content] slug y parte no casan o ruta fuera de content/temas', { slug, parte: tema.parte })
+    return NextResponse.json({ error: 'Contenido no encontrado' }, { status: 404 })
   }
-
-  // 3. Determine access
-  const hasFullAccess = tema.preview_for_free || role === 'premium'
-
-  // 4. Derive file path from slug
-  // slug format: general-01-constitucion → parte=general, file=01-constitucion.mdx
-  const slugParts = slug.split('-')
-  const parte = slugParts[0] // 'general' or 'especifica'
-  const rest = slugParts.slice(1).join('-') // '01-constitucion'
-  const filename = `${rest}.mdx`
-  const filePath = path.join(process.cwd(), 'content', 'temas', parte, filename)
 
   let rawMdx: string
   try {
     rawMdx = await fs.readFile(filePath, 'utf-8')
   } catch {
-    return NextResponse.json({ error: 'Content not found' }, { status: 404 })
+    return NextResponse.json({ error: 'Contenido no encontrado' }, { status: 404 })
   }
 
   const content = hasFullAccess ? rawMdx : extractTeaser(rawMdx)
 
-  // 5. Build rehype plugin that assigns data-pid to annotatable blocks
+  // 6. Build rehype plugin that assigns data-pid to annotatable blocks
   const toc: TocItem[] = []
 
   const rehypeParagraphIds = () => (tree: HastNode) => {

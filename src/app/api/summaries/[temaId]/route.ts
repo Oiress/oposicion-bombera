@@ -1,47 +1,68 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { createSupabaseServerClient } from '@/lib/supabase/server'
-import { upsertSummarySchema } from '@/lib/schemas'
-import { escapeHtml } from '@/lib/sanitize'
-import type { UserRole } from '@/types/database'
+import { supabaseUnavailableUnlessConfigured } from '@/lib/supabase/api'
+import { upsertSummarySchema, parseJsonBody, temaIdParamSchema } from '@/lib/schemas'
+import { checkLimit } from '@/lib/rate-limit'
+import { checkTemaAccess, getUserRole, temaAccessError } from '@/lib/access'
+
+// El resumen se guarda como texto plano sin escapar: el visor lo muestra en un
+// <textarea> (React escapa al renderizar). No pintarlo nunca como HTML.
 
 type SupabaseClient = Awaited<ReturnType<typeof createSupabaseServerClient>>
 
-async function getUser(supabase: SupabaseClient) {
+type Guard =
+  | { ok: true; supabase: SupabaseClient; userId: string; temaId: number }
+  | { ok: false; response: NextResponse }
+
+/**
+ * Comprobaciones comunes de GET y PUT, en este orden:
+ * temaId válido (400) → sesión (401) → tema publicado (404) → acceso (403).
+ */
+async function guard(temaIdStr: string): Promise<Guard> {
+  const temaIdParsed = temaIdParamSchema.safeParse(temaIdStr)
+  if (!temaIdParsed.success) {
+    return { ok: false, response: NextResponse.json({ error: 'temaId no válido' }, { status: 400 }) }
+  }
+  const temaId = temaIdParsed.data
+
+  const supabase = await createSupabaseServerClient()
   const { data: { user } } = await supabase.auth.getUser()
-  return user
-}
+  if (!user) {
+    return { ok: false, response: NextResponse.json({ error: 'No autenticado' }, { status: 401 }) }
+  }
 
-async function getRole(supabase: SupabaseClient, userId: string): Promise<UserRole> {
-  const { data } = await supabase.from('profiles').select('role').eq('id', userId).single()
-  return data?.role === 'premium' ? 'premium' : 'free'
-}
+  const role = await getUserRole(supabase, user.id)
+  const access = await checkTemaAccess(supabase, temaId, role)
+  if (!access.ok) {
+    const { status, error } = temaAccessError(access.reason)
+    return { ok: false, response: NextResponse.json({ error }, { status }) }
+  }
 
-const FREE_PREVIEW_SLUG = 'general-01-constitucion'
-
-async function canAccess(supabase: SupabaseClient, temaId: number, role: string): Promise<boolean> {
-  if (role === 'premium') return true
-  const { data } = await supabase.from('temas').select('slug').eq('id', temaId).single()
-  return data?.slug === FREE_PREVIEW_SLUG
+  return { ok: true, supabase, userId: user.id, temaId }
 }
 
 export async function GET(
   _request: NextRequest,
   { params }: { params: Promise<{ temaId: string }> }
 ) {
-  const { temaId: temaIdStr } = await params
-  const temaId = parseInt(temaIdStr, 10)
+  const unavailable = supabaseUnavailableUnlessConfigured()
+  if (unavailable) return unavailable
 
-  const supabase = await createSupabaseServerClient()
-  const user = await getUser(supabase)
-  if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+  const g = await guard((await params).temaId)
+  if (!g.ok) return g.response
+  const { supabase, userId, temaId } = g
 
-  const { data } = await supabase
+  const { data, error } = await supabase
     .from('summaries')
     .select('*')
-    .eq('user_id', user.id)
+    .eq('user_id', userId)
     .eq('tema_id', temaId)
-    .single()
+    .maybeSingle()
 
+  if (error) {
+    console.error('[api/summaries GET] error leyendo el resumen', { userId, temaId, code: error.code, message: error.message })
+    return NextResponse.json({ error: 'No se pudo cargar el resumen' }, { status: 500 })
+  }
   if (!data) return NextResponse.json({ content: '' })
   return NextResponse.json(data)
 }
@@ -50,32 +71,29 @@ export async function PUT(
   request: NextRequest,
   { params }: { params: Promise<{ temaId: string }> }
 ) {
-  const { temaId: temaIdStr } = await params
-  const temaId = parseInt(temaIdStr, 10)
+  const unavailable = supabaseUnavailableUnlessConfigured()
+  if (unavailable) return unavailable
 
-  const supabase = await createSupabaseServerClient()
-  const user = await getUser(supabase)
-  if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+  const g = await guard((await params).temaId)
+  if (!g.ok) return g.response
+  const { supabase, userId, temaId } = g
 
-  const role = await getRole(supabase, user.id)
-  if (!await canAccess(supabase, temaId, role)) {
-    return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
+  if (!checkLimit(userId, 'summary-write')) {
+    return NextResponse.json({ error: 'Demasiadas peticiones, inténtalo más tarde' }, { status: 429 })
   }
 
-  let body: unknown
-  try { body = await request.json() } catch {
-    return NextResponse.json({ error: 'Invalid JSON' }, { status: 400 })
-  }
-
-  const parsed = upsertSummarySchema.safeParse(body)
-  if (!parsed.success) return NextResponse.json({ error: parsed.error.flatten() }, { status: 422 })
+  const body = await parseJsonBody(request, upsertSummarySchema)
+  if (!body.ok) return NextResponse.json(body.body, { status: body.status })
 
   const { data, error } = await supabase
     .from('summaries')
-    .upsert({ user_id: user.id, tema_id: temaId, content: escapeHtml(parsed.data.content) })
+    .upsert({ user_id: userId, tema_id: temaId, content: body.data.content })
     .select()
     .single()
 
-  if (error) return NextResponse.json({ error: error.message }, { status: 500 })
+  if (error) {
+    console.error('[api/summaries PUT] error guardando el resumen', { userId, temaId, code: error.code, message: error.message })
+    return NextResponse.json({ error: 'No se pudo guardar el resumen' }, { status: 500 })
+  }
   return NextResponse.json(data)
 }

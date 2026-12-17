@@ -1,32 +1,65 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { createSupabaseServerClient } from '@/lib/supabase/server'
-import { upsertProgressSchema } from '@/lib/schemas'
+import { supabaseUnavailableUnlessConfigured } from '@/lib/supabase/api'
+import { upsertProgressSchema, parseJsonBody, temaIdParamSchema } from '@/lib/schemas'
+import { checkLimit } from '@/lib/rate-limit'
+import { checkTemaAccess, getUserRole, temaAccessError } from '@/lib/access'
 
 type SupabaseClient = Awaited<ReturnType<typeof createSupabaseServerClient>>
 
-async function getUser(supabase: SupabaseClient) {
+type Guard =
+  | { ok: true; supabase: SupabaseClient; userId: string; temaId: number }
+  | { ok: false; response: NextResponse }
+
+/**
+ * Comprobaciones comunes de GET y PUT, en este orden:
+ * temaId válido (400) → sesión (401) → tema publicado (404) → acceso (403).
+ */
+async function guard(temaIdStr: string): Promise<Guard> {
+  const temaIdParsed = temaIdParamSchema.safeParse(temaIdStr)
+  if (!temaIdParsed.success) {
+    return { ok: false, response: NextResponse.json({ error: 'temaId no válido' }, { status: 400 }) }
+  }
+  const temaId = temaIdParsed.data
+
+  const supabase = await createSupabaseServerClient()
   const { data: { user } } = await supabase.auth.getUser()
-  return user
+  if (!user) {
+    return { ok: false, response: NextResponse.json({ error: 'No autenticado' }, { status: 401 }) }
+  }
+
+  const role = await getUserRole(supabase, user.id)
+  const access = await checkTemaAccess(supabase, temaId, role)
+  if (!access.ok) {
+    const { status, error } = temaAccessError(access.reason)
+    return { ok: false, response: NextResponse.json({ error }, { status }) }
+  }
+
+  return { ok: true, supabase, userId: user.id, temaId }
 }
 
 export async function GET(
   _request: NextRequest,
   { params }: { params: Promise<{ temaId: string }> }
 ) {
-  const { temaId: temaIdStr } = await params
-  const temaId = parseInt(temaIdStr, 10)
+  const unavailable = supabaseUnavailableUnlessConfigured()
+  if (unavailable) return unavailable
 
-  const supabase = await createSupabaseServerClient()
-  const user = await getUser(supabase)
-  if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+  const g = await guard((await params).temaId)
+  if (!g.ok) return g.response
+  const { supabase, userId, temaId } = g
 
-  const { data } = await supabase
+  const { data, error } = await supabase
     .from('progress')
     .select('*')
-    .eq('user_id', user.id)
+    .eq('user_id', userId)
     .eq('tema_id', temaId)
-    .single()
+    .maybeSingle()
 
+  if (error) {
+    console.error('[api/progress GET] error leyendo el progreso', { userId, temaId, code: error.code, message: error.message })
+    return NextResponse.json({ error: 'No se pudo cargar el progreso' }, { status: 500 })
+  }
   if (!data) return NextResponse.json({ scroll_percent: 0, last_paragraph_id: null })
   return NextResponse.json(data)
 }
@@ -35,34 +68,35 @@ export async function PUT(
   request: NextRequest,
   { params }: { params: Promise<{ temaId: string }> }
 ) {
-  const { temaId: temaIdStr } = await params
-  const temaId = parseInt(temaIdStr, 10)
+  const unavailable = supabaseUnavailableUnlessConfigured()
+  if (unavailable) return unavailable
 
-  const supabase = await createSupabaseServerClient()
-  const user = await getUser(supabase)
-  if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+  const g = await guard((await params).temaId)
+  if (!g.ok) return g.response
+  const { supabase, userId, temaId } = g
 
-  let body: unknown
-  try { body = await request.json() } catch {
-    return NextResponse.json({ error: 'Invalid JSON' }, { status: 400 })
+  if (!checkLimit(userId, 'progress-write')) {
+    return NextResponse.json({ error: 'Demasiadas peticiones, inténtalo más tarde' }, { status: 429 })
   }
-  console.log('[progress] received', body)
 
-  const parsed = upsertProgressSchema.safeParse(body)
-  if (!parsed.success) return NextResponse.json({ error: parsed.error.flatten() }, { status: 422 })
+  const body = await parseJsonBody(request, upsertProgressSchema)
+  if (!body.ok) return NextResponse.json(body.body, { status: body.status })
 
   const { data, error } = await supabase
     .from('progress')
     .upsert({
-      user_id: user.id,
+      user_id: userId,
       tema_id: temaId,
-      scroll_percent: parsed.data.scroll_percent,
-      last_paragraph_id: parsed.data.last_paragraph_id,
+      scroll_percent: body.data.scroll_percent,
+      last_paragraph_id: body.data.last_paragraph_id,
       last_visited_at: new Date().toISOString(),
     })
     .select()
     .single()
 
-  if (error) return NextResponse.json({ error: error.message }, { status: 500 })
+  if (error) {
+    console.error('[api/progress PUT] error guardando el progreso', { userId, temaId, code: error.code, message: error.message })
+    return NextResponse.json({ error: 'No se pudo guardar el progreso' }, { status: 500 })
+  }
   return NextResponse.json(data)
 }

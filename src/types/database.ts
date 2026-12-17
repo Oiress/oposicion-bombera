@@ -1,161 +1,304 @@
 import type { Database as GeneratedDatabase } from './database.generated'
 
-// Matches GenericTable from @supabase/postgrest-js — used to satisfy the
-// Record<string, GenericTable> constraint that SupabaseClient checks at the
-// Schema type parameter level. Without an index signature on Tables, the SDK
-// falls back to Schema=never and all query result types become never.
-type IndexableTable = {
-  Row: Record<string, unknown>
-  Insert: Record<string, unknown>
-  Update: Record<string, unknown>
-  Relationships: { foreignKeyName: string; columns: string[]; isOneToOne?: boolean; referencedRelation: string; referencedColumns: string[] }[]
-}
+// Tipos de la base de datos escritos a mano a partir de las migraciones
+// (supabase/migrations/0001_init.sql y 0002_annotations.sql), con el mismo
+// formato que genera `supabase gen types typescript`.
+//
+// database.generated.ts se generó antes de aplicar la 0002 y solo contiene
+// `profiles` y `temas`; de él solo se toma __InternalSupabase. Las columnas
+// con CHECK (role, parte, type, color) se tipan como uniones literales y
+// `drawings.strokes` (jsonb) como Stroke[], que es lo que valida la API.
+//
+// Todo son alias `type` (no `interface`) a propósito: los alias admiten la
+// firma de índice implícita que exige GenericTable de @supabase/postgrest-js
+// (Row: Record<string, unknown>); con interfaces el esquema dejaría de
+// encajar y todas las consultas devolverían `never`.
 
-// ── Non-table types ───────────────────────────────────────────────────────────
+// ── Tipos que no son tablas ──────────────────────────────────────────────────
 
-export interface Stroke {
+export type Stroke = {
   tool: 'pen' | 'marker' | 'eraser'
   color: string
   width: number
   points: Array<{ x: number; y: number }>
 }
 
-export interface TocItem {
+export type TocItem = {
   level: number
   text: string
   pid: string
 }
 
+/** profiles.role — check (role in ('free','premium')) */
 export type UserRole = 'free' | 'premium'
+/** temas.parte — check (parte in ('general','especifica')) */
+export type TemaParte = 'general' | 'especifica'
+/** annotations.type — check (type in ('note','highlight')) */
+export type AnnotationType = 'note' | 'highlight'
+/** annotations.color — check (color in ('yellow','green','pink','blue')) */
+export type HighlightColor = 'yellow' | 'green' | 'pink' | 'blue'
 
-export interface Profile {
-  id: string
-  role: string
-  created_at: string | null
-}
-
-export interface Tema {
-  id: number
-  slug: string
-  parte: string
-  numero: number
-  titulo: string
-  published: boolean
-  preview_for_free: boolean
-  orden: number
-}
-
-export interface Annotation {
-  id: string
-  user_id: string
-  tema_id: number
-  paragraph_id: string
-  type: 'note' | 'highlight'
-  content: string | null
-  color: 'yellow' | 'green' | 'pink' | 'blue' | null
-  range_start: number | null
-  range_end: number | null
-  created_at: string
-  updated_at: string
-}
-
-export interface Summary {
-  user_id: string
-  tema_id: number
-  content: string
-  updated_at: string
-}
-
-export interface Drawing {
-  user_id: string
-  tema_id: number
-  strokes: Stroke[]
-  updated_at: string
-}
-
-export interface Progress {
-  user_id: string
-  tema_id: number
-  scroll_percent: number
-  last_paragraph_id: string | null
-  last_visited_at: string
-}
-
-type Relationship = {
-  foreignKeyName: string
-  columns: string[]
-  isOneToOne?: boolean
-  referencedRelation: string
-  referencedColumns: string[]
-}
+// ── Esquema public ───────────────────────────────────────────────────────────
 
 export type Database = {
   __InternalSupabase: GeneratedDatabase['__InternalSupabase']
   public: {
-    Tables: Record<string, IndexableTable> & {
+    Tables: {
+      // 0001_init.sql
       profiles: {
-        Row: Profile
-        Insert: { id: string; role?: string; created_at?: string | null }
-        Update: { id?: string; role?: string; created_at?: string | null }
-        Relationships: Relationship[]
+        Row: {
+          id: string
+          role: UserRole
+          created_at: string | null
+        }
+        Insert: {
+          id: string
+          role?: UserRole
+          created_at?: string | null
+        }
+        Update: {
+          id?: string
+          role?: UserRole
+          created_at?: string | null
+        }
+        // La única FK (id → auth.users) apunta fuera del esquema public.
+        Relationships: []
       }
       temas: {
-        Row: Tema
+        Row: {
+          id: number
+          slug: string
+          parte: TemaParte
+          numero: number
+          titulo: string
+          published: boolean
+          preview_for_free: boolean
+          orden: number
+        }
         Insert: {
-          id?: number; slug: string; parte: string; numero: number
-          titulo: string; published?: boolean; preview_for_free?: boolean; orden: number
+          id?: number
+          slug: string
+          parte: TemaParte
+          numero: number
+          titulo: string
+          published?: boolean
+          preview_for_free?: boolean
+          orden: number
         }
         Update: {
-          id?: number; slug?: string; parte?: string; numero?: number
-          titulo?: string; published?: boolean; preview_for_free?: boolean; orden?: number
+          id?: number
+          slug?: string
+          parte?: TemaParte
+          numero?: number
+          titulo?: string
+          published?: boolean
+          preview_for_free?: boolean
+          orden?: number
         }
-        Relationships: Relationship[]
+        Relationships: []
       }
+      // 0002_annotations.sql
       annotations: {
-        Row: Annotation
+        Row: {
+          id: string
+          user_id: string
+          tema_id: number
+          paragraph_id: string
+          type: AnnotationType
+          content: string | null
+          color: HighlightColor | null
+          range_start: number | null
+          range_end: number | null
+          created_at: string | null
+          updated_at: string | null
+        }
         Insert: {
-          id?: string; user_id: string; tema_id: number; paragraph_id: string
-          type: 'note' | 'highlight'; content?: string | null
-          color?: 'yellow' | 'green' | 'pink' | 'blue' | null
-          range_start?: number | null; range_end?: number | null
-          created_at?: string; updated_at?: string
+          id?: string
+          user_id: string
+          tema_id: number
+          paragraph_id: string
+          type: AnnotationType
+          content?: string | null
+          color?: HighlightColor | null
+          range_start?: number | null
+          range_end?: number | null
+          created_at?: string | null
+          updated_at?: string | null
         }
         Update: {
+          id?: string
+          user_id?: string
+          tema_id?: number
+          paragraph_id?: string
+          type?: AnnotationType
           content?: string | null
-          color?: 'yellow' | 'green' | 'pink' | 'blue' | null
-          updated_at?: string
+          color?: HighlightColor | null
+          range_start?: number | null
+          range_end?: number | null
+          created_at?: string | null
+          updated_at?: string | null
         }
-        Relationships: Relationship[]
+        Relationships: [
+          {
+            foreignKeyName: 'annotations_tema_id_fkey'
+            columns: ['tema_id']
+            isOneToOne: false
+            referencedRelation: 'temas'
+            referencedColumns: ['id']
+          },
+          {
+            foreignKeyName: 'annotations_user_id_fkey'
+            columns: ['user_id']
+            isOneToOne: false
+            referencedRelation: 'profiles'
+            referencedColumns: ['id']
+          },
+        ]
       }
       summaries: {
-        Row: Summary
-        Insert: { user_id: string; tema_id: number; content?: string; updated_at?: string }
-        Update: { content?: string; updated_at?: string }
-        Relationships: Relationship[]
-      }
-      drawings: {
-        Row: Drawing
-        Insert: { user_id: string; tema_id: number; strokes?: Stroke[]; updated_at?: string }
-        Update: { strokes?: Stroke[]; updated_at?: string }
-        Relationships: Relationship[]
-      }
-      progress: {
-        Row: Progress
+        Row: {
+          user_id: string
+          tema_id: number
+          content: string
+          updated_at: string | null
+        }
         Insert: {
-          user_id: string; tema_id: number; scroll_percent?: number
-          last_paragraph_id?: string | null; last_visited_at?: string
+          user_id: string
+          tema_id: number
+          content?: string
+          updated_at?: string | null
         }
         Update: {
-          scroll_percent?: number
-          last_paragraph_id?: string | null
-          last_visited_at?: string
+          user_id?: string
+          tema_id?: number
+          content?: string
+          updated_at?: string | null
         }
-        Relationships: Relationship[]
+        Relationships: [
+          {
+            foreignKeyName: 'summaries_tema_id_fkey'
+            columns: ['tema_id']
+            isOneToOne: false
+            referencedRelation: 'temas'
+            referencedColumns: ['id']
+          },
+          {
+            foreignKeyName: 'summaries_user_id_fkey'
+            columns: ['user_id']
+            isOneToOne: false
+            referencedRelation: 'profiles'
+            referencedColumns: ['id']
+          },
+        ]
+      }
+      drawings: {
+        Row: {
+          user_id: string
+          tema_id: number
+          strokes: Stroke[]
+          updated_at: string | null
+        }
+        Insert: {
+          user_id: string
+          tema_id: number
+          strokes?: Stroke[]
+          updated_at?: string | null
+        }
+        Update: {
+          user_id?: string
+          tema_id?: number
+          strokes?: Stroke[]
+          updated_at?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: 'drawings_tema_id_fkey'
+            columns: ['tema_id']
+            isOneToOne: false
+            referencedRelation: 'temas'
+            referencedColumns: ['id']
+          },
+          {
+            foreignKeyName: 'drawings_user_id_fkey'
+            columns: ['user_id']
+            isOneToOne: false
+            referencedRelation: 'profiles'
+            referencedColumns: ['id']
+          },
+        ]
+      }
+      progress: {
+        Row: {
+          user_id: string
+          tema_id: number
+          scroll_percent: number | null
+          last_paragraph_id: string | null
+          last_visited_at: string | null
+        }
+        Insert: {
+          user_id: string
+          tema_id: number
+          scroll_percent?: number | null
+          last_paragraph_id?: string | null
+          last_visited_at?: string | null
+        }
+        Update: {
+          user_id?: string
+          tema_id?: number
+          scroll_percent?: number | null
+          last_paragraph_id?: string | null
+          last_visited_at?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: 'progress_tema_id_fkey'
+            columns: ['tema_id']
+            isOneToOne: false
+            referencedRelation: 'temas'
+            referencedColumns: ['id']
+          },
+          {
+            foreignKeyName: 'progress_user_id_fkey'
+            columns: ['user_id']
+            isOneToOne: false
+            referencedRelation: 'profiles'
+            referencedColumns: ['id']
+          },
+        ]
       }
     }
-    Views: Record<string, { Row: Record<string, unknown>; Relationships: Relationship[] }>
-    Functions: Record<string, { Args: Record<string, unknown>; Returns: unknown }>
-    Enums: Record<string, string[]>
-    CompositeTypes: Record<string, Record<string, unknown>>
+    Views: {
+      [_ in never]: never
+    }
+    // handle_new_user y set_updated_at son funciones de trigger: no se
+    // exponen por PostgREST y `supabase gen types` tampoco las incluye.
+    Functions: {
+      [_ in never]: never
+    }
+    Enums: {
+      [_ in never]: never
+    }
+    CompositeTypes: {
+      [_ in never]: never
+    }
   }
 }
+
+// ── Alias de filas ───────────────────────────────────────────────────────────
+
+type PublicTables = Database['public']['Tables']
+
+export type Profile = PublicTables['profiles']['Row']
+export type Tema = PublicTables['temas']['Row']
+// En la 0002, annotations.created_at/updated_at son `default now()` sin
+// NOT NULL, así que la fila las admite nulas. En la práctica siempre llegan
+// rellenas y el visor las usa para ordenar, así que este alias de uso en
+// cliente las da por presentes. Si una migración les añade NOT NULL, basta con
+// dejar `Annotation = PublicTables['annotations']['Row']`.
+export type Annotation = Omit<PublicTables['annotations']['Row'], 'created_at' | 'updated_at'> & {
+  created_at: string
+  updated_at: string
+}
+export type Summary = PublicTables['summaries']['Row']
+export type Drawing = PublicTables['drawings']['Row']
+export type Progress = PublicTables['progress']['Row']

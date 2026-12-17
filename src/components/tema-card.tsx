@@ -1,7 +1,12 @@
 import Link from 'next/link'
 import { Card, CardContent, CardHeader, CardTitle } from './ui/card'
 import { Badge } from './ui/badge'
-import type { Tema } from '@/types/database'
+import type { Tema, TemaParte } from '@/types/database'
+
+const PARTE_LABEL: Record<TemaParte, string> = {
+  general: 'Parte general',
+  especifica: 'Parte específica',
+}
 
 interface TemaCardProps {
   tema: Tema
@@ -43,7 +48,7 @@ export function TemaCard({ tema }: TemaCardProps) {
         <CardTitle className="text-base leading-snug">{tema.titulo}</CardTitle>
       </CardHeader>
       <CardContent>
-        <p className="text-xs text-muted-foreground capitalize">{tema.parte}</p>
+        <p className="text-xs text-muted-foreground">{PARTE_LABEL[tema.parte]}</p>
       </CardContent>
     </Card>
   )

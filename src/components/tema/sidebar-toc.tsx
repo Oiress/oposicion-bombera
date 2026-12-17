@@ -2,9 +2,8 @@
 
 import { useState } from 'react'
 import { ChevronLeft, ChevronRight, List, MessageSquare } from 'lucide-react'
-import { Button } from '@/components/ui/button'
 import { ScrollArea } from '@/components/ui/scroll-area'
-import { Sheet, SheetContent, SheetTrigger } from '@/components/ui/sheet'
+import { Sheet, SheetContent, SheetTitle, SheetTrigger } from '@/components/ui/sheet'
 import { useLocalStorage } from '@/hooks/use-local-storage'
 import { useViewerStore } from '@/store/viewer-store'
 import type { Annotation, TocItem } from '@/types/database'
@@ -107,10 +106,14 @@ export function SidebarToc({ canAnnotate }: SidebarTocProps) {
       {/* Mobile */}
       <div className="md:hidden">
         <Sheet>
-          <SheetTrigger className="fixed bottom-4 left-4 z-30 inline-flex items-center justify-center rounded-md border bg-background p-2 shadow-md hover:bg-muted">
-            <List className="h-4 w-4" />
+          <SheetTrigger
+            className="fixed bottom-4 left-4 z-30 inline-flex items-center justify-center rounded-md border bg-background p-2 shadow-md hover:bg-muted"
+            aria-label={canAnnotate ? 'Abrir índice y notas' : 'Abrir índice'}
+          >
+            <List className="h-4 w-4" aria-hidden="true" />
           </SheetTrigger>
           <SheetContent side="left" className="w-72 p-0">
+            <SheetTitle className="sr-only">{canAnnotate ? 'Índice y notas' : 'Índice'}</SheetTitle>
             <TocContent canAnnotate={canAnnotate} />
           </SheetContent>
         </Sheet>
@@ -118,6 +121,7 @@ export function SidebarToc({ canAnnotate }: SidebarTocProps) {
 
       {/* Desktop */}
       <aside
+        aria-label="Índice del tema"
         className={`hidden md:flex flex-col flex-shrink-0 border-r bg-background transition-all duration-200 overflow-hidden ${
           open ? 'w-[280px]' : 'w-0'
         }`}
@@ -131,6 +135,7 @@ export function SidebarToc({ canAnnotate }: SidebarTocProps) {
         className="hidden md:flex absolute left-0 top-1/2 -translate-y-1/2 z-30 bg-background border border-l-0 rounded-r-md p-1 shadow-sm hover:bg-muted transition-colors"
         style={{ left: open ? '280px' : '0px' }}
         aria-label={open ? 'Cerrar índice' : 'Abrir índice'}
+        aria-expanded={open}
       >
         {open ? <ChevronLeft className="h-3 w-3" /> : <ChevronRight className="h-3 w-3" />}
       </button>

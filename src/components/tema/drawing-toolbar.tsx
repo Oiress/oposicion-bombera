@@ -14,7 +14,13 @@ import {
 } from '@/components/ui/dialog'
 
 export function DrawingToolbar() {
-  const { drawingMode, setDrawingMode, activeTool, setActiveTool, setStrokes } = useViewerStore()
+  const drawingMode = useViewerStore((s) => s.drawingMode)
+  const setDrawingMode = useViewerStore((s) => s.setDrawingMode)
+  const activeTool = useViewerStore((s) => s.activeTool)
+  const setActiveTool = useViewerStore((s) => s.setActiveTool)
+  const setStrokes = useViewerStore((s) => s.setStrokes)
+  const strokesLoaded = useViewerStore((s) => s.strokesLoaded)
+  const hasStrokes = useViewerStore((s) => s.strokes.length > 0)
   const [confirmClear, setConfirmClear] = useState(false)
 
   if (!drawingMode) return null
@@ -32,13 +38,18 @@ export function DrawingToolbar() {
 
   return (
     <>
-      <div className="sticky top-0 z-20 flex items-center gap-2 bg-background/95 backdrop-blur border-b px-4 py-2">
+      <div
+        role="toolbar"
+        aria-label="Herramientas de dibujo"
+        className="sticky top-0 z-20 flex flex-wrap items-center gap-2 bg-background/95 backdrop-blur border-b px-4 py-2"
+      >
         {tools.map(({ id, label, icon: Icon }) => (
           <Button
             key={id}
             variant={activeTool === id ? 'default' : 'outline'}
             size="sm"
             onClick={() => setActiveTool(id)}
+            aria-pressed={activeTool === id}
             className="gap-1.5"
           >
             <Icon className="h-3.5 w-3.5" />
@@ -50,6 +61,7 @@ export function DrawingToolbar() {
           variant="outline"
           size="sm"
           onClick={() => setConfirmClear(true)}
+          disabled={!strokesLoaded || !hasStrokes}
           className="gap-1.5 text-destructive hover:text-destructive"
         >
           <Trash2 className="h-3.5 w-3.5" />
