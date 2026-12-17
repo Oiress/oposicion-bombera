@@ -6,6 +6,7 @@ import { SidebarSummary } from '@/components/tema/sidebar-summary'
 import { ViewerHeader } from '@/components/tema/viewer-header'
 import type { Metadata } from 'next'
 import type { Tema, UserRole } from '@/types/database'
+import { hasTemaAccess } from '@/lib/access'
 
 interface TemaPageProps {
   params: Promise<{ slug: string }>
@@ -33,11 +34,11 @@ export default async function TemaPage({ params }: TemaPageProps) {
 
   const { data: temaRaw } = await supabase
     .from('temas')
-    .select('id, slug, titulo, published')
+    .select('id, slug, titulo, published, preview_for_free')
     .eq('slug', slug)
     .single()
 
-  const tema = temaRaw as Pick<Tema, 'id' | 'slug' | 'titulo' | 'published'> | null
+  const tema = temaRaw as Pick<Tema, 'id' | 'slug' | 'titulo' | 'published' | 'preview_for_free'> | null
 
   if (!tema || !tema.published) {
     notFound()
@@ -56,10 +57,8 @@ export default async function TemaPage({ params }: TemaPageProps) {
     userRole = profile?.role === 'premium' ? 'premium' : 'free'
   }
 
-  const FREE_PREVIEW_SLUG = 'general-01-constitucion'
-  const canAnnotate =
-    userRole !== 'guest' &&
-    (userRole === 'premium' || slug === FREE_PREVIEW_SLUG)
+  // Regla única de acceso (src/lib/access.ts); los invitados no anotan
+  const canAnnotate = userRole !== 'guest' && hasTemaAccess(userRole, tema)
 
   return (
     <div className="flex h-[calc(100vh-var(--nav-height,4rem))] overflow-hidden relative">
