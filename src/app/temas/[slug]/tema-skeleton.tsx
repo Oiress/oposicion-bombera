@@ -1,8 +1,13 @@
-// Esqueleto del visor de un tema mientras se resuelven el tema y el rol del
+// Esqueleto del visor de un tema mientras se resuelven la sesión y el rol del
 // usuario. Imita la columna central de /temas/[slug]/page.tsx.
+//
+// No es un loading.tsx a propósito: un loading.tsx empieza el streaming (y fija
+// el código 200) antes de que la página sepa si el tema existe, así que
+// notFound() ya no podía devolver un 404 de verdad. La página lo usa como
+// fallback de un <Suspense> que abre DESPUÉS de comprobar el tema.
 const LINE_WIDTHS = ['w-full', 'w-11/12', 'w-full', 'w-10/12', 'w-full', 'w-9/12']
 
-export default function TemaLoading() {
+export function TemaSkeleton() {
   return (
     <div
       className="flex h-[calc(100vh-var(--nav-height,4rem))] overflow-hidden"

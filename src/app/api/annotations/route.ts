@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { createSupabaseServerClient } from '@/lib/supabase/server'
+import { supabaseUnavailableUnlessConfigured } from '@/lib/supabase/api'
 import { createAnnotationSchema, parseJsonBody, temaIdParamSchema } from '@/lib/schemas'
 import { checkLimit } from '@/lib/rate-limit'
 import { checkTemaAccess, getUserRole, temaAccessError } from '@/lib/access'
@@ -9,6 +10,9 @@ import { checkTemaAccess, getUserRole, temaAccessError } from '@/lib/access'
 // texto (&amp;quot;…). No pintar nunca este campo como HTML.
 
 export async function GET(request: NextRequest) {
+  const unavailable = supabaseUnavailableUnlessConfigured()
+  if (unavailable) return unavailable
+
   const temaIdParsed = temaIdParamSchema.safeParse(request.nextUrl.searchParams.get('temaId') ?? '')
   if (!temaIdParsed.success) {
     return NextResponse.json({ error: 'temaId no válido' }, { status: 400 })
@@ -40,6 +44,9 @@ export async function GET(request: NextRequest) {
 }
 
 export async function POST(request: NextRequest) {
+  const unavailable = supabaseUnavailableUnlessConfigured()
+  if (unavailable) return unavailable
+
   const supabase = await createSupabaseServerClient()
   const { data: { user } } = await supabase.auth.getUser()
   if (!user) return NextResponse.json({ error: 'No autenticado' }, { status: 401 })

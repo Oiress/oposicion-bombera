@@ -33,7 +33,8 @@ const DEFAULT_LIMIT: RateLimit = { max: 100, windowMs: HOUR }
  * así que deben dejar margen de sobra al uso normal y cortar solo el abuso.
  */
 export const RATE_LIMITS = {
-  'annotation-create': DEFAULT_LIMIT,
+  // Subrayar mucho al estudiar es normal: 300 por hora deja margen de sobra.
+  'annotation-create': { max: 300, windowMs: HOUR },
   'annotation-update': { max: 120, windowMs: MINUTE },
   'annotation-delete': { max: 120, windowMs: MINUTE },
   'summary-write': { max: 120, windowMs: MINUTE },

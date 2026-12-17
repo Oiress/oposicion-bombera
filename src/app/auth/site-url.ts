@@ -25,16 +25,31 @@ export function metadataBaseUrl(): URL {
 
 /**
  * Origen público del sitio para construir los enlaces de los correos de
- * Supabase. Usa NEXT_PUBLIC_SITE_URL y, si falta, lo deduce de la petición
- * en curso. Supabase solo acepta el redirect si figura en la lista
- * "Redirect URLs" del proyecto; si no, envía al usuario a la "Site URL".
+ * Supabase (confirmación de registro, recuperación de contraseña…). Supabase
+ * solo acepta el redirect si figura en la lista "Redirect URLs" del proyecto;
+ * si no, envía al usuario a la "Site URL".
+ *
+ * En producción solo vale NEXT_PUBLIC_SITE_URL: si falta (o no es una URL
+ * http/https), devuelve null y quien llama no debe enviar el correo. Nunca se
+ * deduce de las cabeceras, porque Host / X-Forwarded-Host las controla quien
+ * hace la petición (y una Server Action sin cabecera Origin se salta la
+ * comprobación de origen de Next): un atacante podría pedir el correo de
+ * recuperación de otra persona con un enlace a su dominio y quedarse con el
+ * código. Solo en desarrollo se deduce de la petición, por comodidad.
  */
-export async function getSiteOrigin(): Promise<string> {
+export async function getSiteOrigin(): Promise<string | null> {
   const fromEnv = siteOriginFromEnv()
   if (fromEnv) return fromEnv
 
+  if (process.env.NODE_ENV === 'production') {
+    console.error(
+      '[auth] NEXT_PUBLIC_SITE_URL falta o no es una URL http/https válida. ' +
+        'En producción es obligatoria para los enlaces de los correos: no se envía el correo.'
+    )
+    return null
+  }
+
   const h = await headers()
-  // En las Server Actions Next ya ha comprobado que Origin coincide con Host.
   const fromOrigin = toOrigin(h.get('origin'))
   if (fromOrigin) return fromOrigin
 

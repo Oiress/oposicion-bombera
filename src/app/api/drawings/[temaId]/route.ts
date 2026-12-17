@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { createSupabaseServerClient } from '@/lib/supabase/server'
+import { supabaseUnavailableUnlessConfigured } from '@/lib/supabase/api'
 import { upsertDrawingSchema, parseJsonBody, temaIdParamSchema } from '@/lib/schemas'
 import { checkLimit } from '@/lib/rate-limit'
 import { checkTemaAccess, getUserRole, temaAccessError } from '@/lib/access'
@@ -41,6 +42,9 @@ export async function GET(
   _request: NextRequest,
   { params }: { params: Promise<{ temaId: string }> }
 ) {
+  const unavailable = supabaseUnavailableUnlessConfigured()
+  if (unavailable) return unavailable
+
   const g = await guard((await params).temaId)
   if (!g.ok) return g.response
   const { supabase, userId, temaId } = g
@@ -64,6 +68,9 @@ export async function PUT(
   request: NextRequest,
   { params }: { params: Promise<{ temaId: string }> }
 ) {
+  const unavailable = supabaseUnavailableUnlessConfigured()
+  if (unavailable) return unavailable
+
   const g = await guard((await params).temaId)
   if (!g.ok) return g.response
   const { supabase, userId, temaId } = g

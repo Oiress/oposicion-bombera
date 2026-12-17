@@ -6,7 +6,8 @@ export const AUTH_ERROR_MESSAGES = {
   enlace_invalido:
     'El enlace no es válido o ha caducado. Si estabas confirmando tu cuenta, inicia sesión o regístrate de nuevo; si querías cambiar la contraseña, pide otro enlace.',
   enlace_incompleto: 'El enlace está incompleto. Ábrelo de nuevo desde el correo que te enviamos.',
-  sesion_requerida: 'Tu enlace para cambiar la contraseña ha caducado. Pide uno nuevo.',
+  sesion_requerida:
+    'Tu enlace para cambiar la contraseña ha caducado o no es válido. Pide uno nuevo y ábrelo antes de 15 minutos.',
 } as const
 
 export type AuthErrorCode = keyof typeof AUTH_ERROR_MESSAGES

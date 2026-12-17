@@ -35,8 +35,12 @@ Aplica **todas** las migraciones de `supabase/migrations/` **en orden** (por su 
 
 1. `supabase/migrations/0001_init.sql`: `profiles`, `temas`, RLS y el trigger que crea el perfil al registrarse.
 2. `supabase/migrations/0002_annotations.sql`: `annotations`, `summaries`, `drawings`, `progress` y sus políticas RLS.
-3. Las que haya a continuación (`0003_…`, `0004_…`), si existen en tu rama.
-4. `supabase/seed.sql`: los 40 temas del catálogo.
+3. `supabase/migrations/0003_stripe.sql`, solo en la rama de Stripe (Fase 3); si tu rama no la tiene, sigue con la 0004.
+4. `supabase/migrations/0004_profiles_lockdown.sql`: los usuarios ya no pueden cambiar su propio `role` (solo lectura del perfil) y fija el `search_path` de las funciones.
+5. `supabase/migrations/0005_texto_plano_y_limites.sql`: convierte a texto plano las notas y resúmenes que se guardaron escapados como HTML (`&amp;`, `&lt;`, `&quot;`…, a veces varias veces) y añade a `annotations`, `summaries`, `drawings` y `progress` restricciones `CHECK` con los mismos límites que valida la API, para que no se puedan saltar escribiendo directamente con la clave anon. Las restricciones se crean `NOT VALID` (no revisan filas antiguas). Lee la cabecera del fichero: explica el único riesgo (una entidad escrita a mano, como `&lt;`, se convierte en `<`) y cómo validar después las filas antiguas.
+6. `supabase/seed.sql`: los 40 temas del catálogo.
+
+El orden importa: cada migración da por hecho lo que crean las anteriores (la 0005, por ejemplo, necesita las tablas y triggers de la 0002). La 0004 y la 0005 son idempotentes: se pueden volver a ejecutar sin efectos.
 
 Puedes pegarlas una a una en el *SQL Editor* del panel de Supabase o, con la CLI enlazada al proyecto, ejecutar `npx supabase db push` (aplica las migraciones pendientes en orden) y luego el seed desde el editor SQL.
 
@@ -55,7 +59,7 @@ Rellena `.env.local` (está ignorado por git). `.env.example` explica cada varia
 | `SUPABASE_SERVICE_ROLE_KEY` | Clave `service_role`; solo servidor, nunca con prefijo `NEXT_PUBLIC_` |
 | `NEXT_PUBLIC_SITE_URL` | URL pública sin barra final (`http://localhost:3000` en local). Se usa en los enlaces de los correos de Auth y como `metadataBase` |
 
-Si falta `NEXT_PUBLIC_SITE_URL`, los enlaces de los correos se construyen con el origen de la petición, pero en producción conviene definirla siempre.
+En producción (`NODE_ENV=production`, es decir, `npm run build` + `npm run start` o un despliegue) `NEXT_PUBLIC_SITE_URL` es **obligatoria** y debe ser la URL pública real (`https://…`): si falta, el registro y la recuperación de contraseña no envían el correo y muestran un error genérico (el motivo queda en los logs). Nunca se deduce de las cabeceras de la petición, porque quien la hace puede falsearlas y llevarse el enlace a su dominio. Solo en desarrollo (`npm run dev`) se usa el origen de la petición como respaldo. Al ser una variable `NEXT_PUBLIC_*`, se fija al compilar: cámbiala y vuelve a compilar.
 
 ### 5. Supabase Auth
 
@@ -95,7 +99,7 @@ Para comprobar solo los tipos: `npx tsc --noEmit`.
 ## Cuentas y acceso
 
 - Registro, inicio de sesión y cierre de sesión con Server Actions (`src/app/actions/auth.ts`).
-- Recuperación de contraseña: `/recuperar-contrasena` envía el correo y `/restablecer-contrasena` (con la sesión abierta por el enlace) guarda la nueva.
+- Recuperación de contraseña: `/recuperar-contrasena` envía el correo y `/restablecer-contrasena` guarda la nueva. Solo funciona con la sesión que abre el enlace del correo y durante 15 minutos (el JWT debe traer `amr` con el método `recovery`): una sesión normal no permite cambiar la contraseña sin la actual. Pasado ese tiempo, la página pide un enlace nuevo.
 - `/login` y `/register` aceptan `?next=<ruta>` para volver a donde estaba el usuario. Solo se aceptan rutas relativas del propio sitio (`src/app/auth/redirect.ts`); cualquier otra cosa lleva a `/temas`.
 - El rol está en `profiles.role` (`free` por defecto). El Tema 1 es gratuito; el resto requiere `premium`.
 
@@ -149,8 +153,9 @@ Después revisa que `src/types/database.ts` sigue coincidiendo con las tablas.
     │   ├── recuperar-contrasena/, restablecer-contrasena/
     │   ├── cuenta/               # Perfil (requiere sesión)
     │   ├── temas/
-    │   │   ├── page.tsx          # Listado
-    │   │   └── [slug]/page.tsx   # Visor del tema
+    │   │   ├── (listado)/        # page.tsx + loading.tsx del listado (el grupo evita que su
+    │   │   │                     # loading envuelva al visor y le quite el 404 real)
+    │   │   └── [slug]/page.tsx   # Visor del tema (404 real si no existe; esqueleto con <Suspense>)
     │   ├── api/
     │   │   ├── content/[slug]/   # MDX protegido por rol
     │   │   ├── annotations/, summaries/, drawings/, progress/   # Datos del visor

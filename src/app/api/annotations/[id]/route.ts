@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { createSupabaseServerClient } from '@/lib/supabase/server'
+import { supabaseUnavailableUnlessConfigured } from '@/lib/supabase/api'
 import { annotationIdSchema, parseJsonBody, updateAnnotationSchema } from '@/lib/schemas'
 import { checkLimit } from '@/lib/rate-limit'
 
@@ -41,6 +42,9 @@ export async function PATCH(
   request: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
+  const unavailable = supabaseUnavailableUnlessConfigured()
+  if (unavailable) return unavailable
+
   const { id: rawId } = await params
   const idParsed = annotationIdSchema.safeParse(rawId)
   if (!idParsed.success) {
@@ -85,6 +89,9 @@ export async function DELETE(
   _request: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
+  const unavailable = supabaseUnavailableUnlessConfigured()
+  if (unavailable) return unavailable
+
   const { id: rawId } = await params
   const idParsed = annotationIdSchema.safeParse(rawId)
   if (!idParsed.success) {
