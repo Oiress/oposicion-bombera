@@ -9,6 +9,7 @@ import {
   useContext,
   useEffect,
   useLayoutEffect,
+  useId,
   useMemo,
   useRef,
   useState,
@@ -21,7 +22,8 @@ import { toast } from 'sonner'
 import type { MDXComponents } from 'mdx/types'
 import { PaywallOverlay } from '@/components/paywall-overlay'
 import { cn } from '@/lib/utils'
-import { useViewerStore, type ViewerRole } from '@/store/viewer-store'
+import { useTemaVisit, useViewerStore, type ViewerRole } from '@/store/viewer-store'
+import { errorDetail, jsonOrThrow } from './api-error'
 import { DrawingCanvas } from './drawing-canvas'
 import { DrawingToolbar } from './drawing-toolbar'
 import { SelectionToolbar } from './selection-toolbar'
@@ -85,8 +87,10 @@ function startsWithAnnotatableBlock(children: ReactNode): boolean {
 
 function makeAnnotatableBlock(tag: string, renderAs: ElementType = tag as ElementType) {
   const Tag = renderAs
+  const isHeading = /^h[1-6]$/.test(tag)
   function AnnotatableBlock({ children, className, ...props }: BlockProps) {
     const ctx = useContext(AnnotationContext)
+    const labelId = useId()
     const pid = props['data-pid']
     if (!pid || !ctx?.canAnnotate) {
       return (
@@ -95,14 +99,28 @@ function makeAnnotatableBlock(tag: string, renderAs: ElementType = tag as Elemen
         </Tag>
       )
     }
+    const icon = (
+      <NoteMarginIcon
+        pid={pid}
+        temaId={ctx.temaId}
+        onlyIfNote={startsWithAnnotatableBlock(children)}
+      />
+    )
+    const content = <HighlightedContent pid={pid}>{children}</HighlightedContent>
+    if (isHeading) {
+      // El nombre accesible del encabezado es solo su texto, sin el
+      // "Añadir nota al párrafo" del botón que lleva dentro.
+      return (
+        <Tag className={cn('group/block', className)} {...props} aria-labelledby={labelId}>
+          {icon}
+          <span id={labelId}>{content}</span>
+        </Tag>
+      )
+    }
     return (
       <Tag className={cn('group/block', className)} {...props}>
-        <NoteMarginIcon
-          pid={pid}
-          temaId={ctx.temaId}
-          onlyIfNote={startsWithAnnotatableBlock(children)}
-        />
-        <HighlightedContent pid={pid}>{children}</HighlightedContent>
+        {icon}
+        {content}
       </Tag>
     )
   }
@@ -141,12 +159,14 @@ function TemaViewerInner({ slug, temaId, userRole, canAnnotate }: TemaViewerProp
   const [error, setError] = useState<string | null>(null)
   const [selection, setSelection] = useState<SelectionState | null>(null)
   const [editing, setEditing] = useState<HighlightEditorTarget | null>(null)
-  // undefined = cargando; null = sin progreso (o invitado)
-  const [progress, setProgress] = useState<ProgressResponse | null | undefined>(undefined)
+  // undefined = cargando; null = sin progreso guardado (o invitado);
+  // 'error' = no se pudo leer (y entonces no se guarda, para no pisarlo).
+  const [progress, setProgress] = useState<ProgressResponse | null | 'error' | undefined>(
+    undefined,
+  )
   const contentRef = useRef<HTMLDivElement>(null)
   const restoredRef = useRef(false)
 
-  const enterTema = useViewerStore((s) => s.enterTema)
   const setUserRole = useViewerStore((s) => s.setUserRole)
   const setAnnotations = useViewerStore((s) => s.setAnnotations)
   const setToc = useViewerStore((s) => s.setToc)
@@ -157,11 +177,11 @@ function TemaViewerInner({ slug, temaId, userRole, canAnnotate }: TemaViewerProp
   const isAuthenticated = userRole !== 'guest'
   const annotationContext = useMemo(() => ({ temaId, canAnnotate }), [temaId, canAnnotate])
 
-  // Reinicia el estado compartido si es otro tema, antes de pintar.
+  // Cada visita empieza con el estado compartido limpio (y se limpia al salir).
+  useTemaVisit(temaId)
   useLayoutEffect(() => {
-    enterTema(temaId)
     setUserRole(userRole)
-  }, [temaId, userRole, enterTema, setUserRole])
+  }, [temaId, userRole, setUserRole])
 
   // Contenido
   useEffect(() => {
@@ -194,13 +214,17 @@ function TemaViewerInner({ slug, temaId, userRole, canAnnotate }: TemaViewerProp
     if (!canAnnotate) return
     let cancelled = false
     fetch(`/api/annotations?temaId=${temaId}`)
-      .then((r) => (r.ok ? r.json() : null))
-      .then((d: { annotations?: Annotation[] } | null) => {
+      .then((r) => jsonOrThrow<{ annotations?: Annotation[] }>(r))
+      .then((d) => {
         if (cancelled || useViewerStore.getState().temaId !== temaId) return
-        if (d?.annotations) setAnnotations(d.annotations)
+        if (Array.isArray(d?.annotations)) setAnnotations(d.annotations)
       })
-      .catch(() => {
-        if (!cancelled) toast.error('No se han podido cargar tus subrayados y notas')
+      .catch((error: unknown) => {
+        if (!cancelled) {
+          toast.error('No se han podido cargar tus subrayados y notas', {
+            description: errorDetail(error),
+          })
+        }
       })
     return () => {
       cancelled = true
@@ -212,12 +236,13 @@ function TemaViewerInner({ slug, temaId, userRole, canAnnotate }: TemaViewerProp
     if (!isAuthenticated) return
     let cancelled = false
     fetch(`/api/progress/${temaId}`)
-      .then((r) => (r.ok ? r.json() : null))
-      .then((p: ProgressResponse | null) => {
-        if (!cancelled) setProgress(p)
+      .then((r) => jsonOrThrow<ProgressResponse | null>(r))
+      .then((p) => {
+        if (!cancelled) setProgress(p ?? null)
       })
       .catch(() => {
-        if (!cancelled) setProgress(null)
+        // Sin lectura no se sabe dónde iba: no se restaura ni se guarda nada.
+        if (!cancelled) setProgress('error')
       })
     return () => {
       cancelled = true
@@ -227,7 +252,12 @@ function TemaViewerInner({ slug, temaId, userRole, canAnnotate }: TemaViewerProp
   // "Continuando donde lo dejaste": restaura la posición en el contenedor con scroll
   useEffect(() => {
     if (restoredRef.current || !data || progress === undefined) return
-    if (!progress || progress.scroll_percent <= 5 || !progress.last_paragraph_id) {
+    if (
+      !progress ||
+      progress === 'error' ||
+      progress.scroll_percent <= 5 ||
+      !progress.last_paragraph_id
+    ) {
       restoredRef.current = true
       return
     }
@@ -261,7 +291,12 @@ function TemaViewerInner({ slug, temaId, userRole, canAnnotate }: TemaViewerProp
 
   useProgressTracker({
     temaId,
-    enabled: isAuthenticated && !!data && !data.paywalled && progress !== undefined,
+    enabled:
+      isAuthenticated &&
+      !!data &&
+      !data.paywalled &&
+      progress !== undefined &&
+      progress !== 'error',
   })
 
   // Selección de texto → barra de subrayado
@@ -280,15 +315,24 @@ function TemaViewerInner({ slug, temaId, userRole, canAnnotate }: TemaViewerProp
       return
     }
 
-    // Bloque anotable más cercano que contiene toda la selección
-    let node: Node | null = range.commonAncestorContainer
-    let pidEl: HTMLElement | null = null
-    while (node && node !== container) {
-      if (node instanceof HTMLElement && node.dataset.pid) {
-        pidEl = node
-        break
+    const closestBlock = (start: Node | null): HTMLElement | null => {
+      for (let node = start; node && node !== container; node = node.parentNode) {
+        if (node instanceof HTMLElement && node.dataset.pid) return node
       }
-      node = node.parentNode
+      return null
+    }
+
+    // Bloque anotable más cercano que contiene toda la selección. Si no lo hay
+    // (p. ej. con triple clic Chrome la acaba al inicio del bloque siguiente),
+    // se recorta la selección al bloque donde empieza.
+    let target = range
+    let pidEl = closestBlock(range.commonAncestorContainer)
+    if (!pidEl) {
+      pidEl = closestBlock(range.startContainer)
+      if (pidEl) {
+        target = range.cloneRange()
+        target.setEnd(pidEl, pidEl.childNodes.length)
+      }
     }
     const pid = pidEl?.dataset.pid
     if (!pidEl || !pid) {
@@ -297,14 +341,14 @@ function TemaViewerInner({ slug, temaId, userRole, canAnnotate }: TemaViewerProp
     }
 
     // Offsets a partir del Range real, relativos al texto del bloque
-    const rangeStart = textOffsetWithin(pidEl, range.startContainer, range.startOffset)
-    const rangeEnd = textOffsetWithin(pidEl, range.endContainer, range.endOffset)
+    const rangeStart = textOffsetWithin(pidEl, target.startContainer, target.startOffset)
+    const rangeEnd = textOffsetWithin(pidEl, target.endContainer, target.endOffset)
     if (rangeEnd <= rangeStart) {
       setSelection(null)
       return
     }
 
-    const rect = range.getBoundingClientRect()
+    const rect = target.getBoundingClientRect()
     setSelection({
       position: { x: rect.left + rect.width / 2, y: rect.top },
       pid,
@@ -348,11 +392,10 @@ function TemaViewerInner({ slug, temaId, userRole, canAnnotate }: TemaViewerProp
           range_end: rangeEnd,
         }),
       })
-      if (!res.ok) throw new Error()
-      const { annotation } = (await res.json()) as { annotation: Annotation }
+      const { annotation } = await jsonOrThrow<{ annotation: Annotation }>(res)
       if (useViewerStore.getState().temaId === temaId) addAnnotation(annotation)
-    } catch {
-      toast.error('Error al guardar el subrayado')
+    } catch (error) {
+      toast.error('Error al guardar el subrayado', { description: errorDetail(error) })
     }
   }
 
@@ -367,7 +410,9 @@ function TemaViewerInner({ slug, temaId, userRole, canAnnotate }: TemaViewerProp
   // Clic o teclado sobre un subrayado → editor (cambiar color / borrar)
   function openHighlightEditor(target: EventTarget | null) {
     if (!canAnnotate || drawingMode || !(target instanceof Element)) return false
-    const mark = target.closest<HTMLElement>('mark[data-highlight-id]')
+    // Solo los <mark> que son botón (no los de dentro de un enlace, que siguen
+    // el enlace, ni los exteriores de subrayados anidados).
+    const mark = target.closest<HTMLElement>('mark[data-highlight-id][role="button"]')
     if (!mark?.dataset.highlightId || !contentRef.current?.contains(mark)) return false
     const sel = window.getSelection()
     if (sel && !sel.isCollapsed) return false

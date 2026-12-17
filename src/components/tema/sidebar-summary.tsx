@@ -1,17 +1,21 @@
 'use client'
 
-import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import { ChevronLeft, ChevronRight, NotebookPen } from 'lucide-react'
 import { useDebouncedCallback } from 'use-debounce'
+import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { Textarea } from '@/components/ui/textarea'
 import { Sheet, SheetContent, SheetTitle, SheetTrigger } from '@/components/ui/sheet'
 import { useLocalStorage } from '@/hooks/use-local-storage'
-import { useViewerStore } from '@/store/viewer-store'
+import { VIEWER_LIMITS } from '@/lib/schemas'
+import { useTemaVisit, useViewerStore } from '@/store/viewer-store'
+import { errorDetail, jsonOrThrow, readApiError } from './api-error'
+import { registerUnloadSave, UNLOAD_PRIORITY } from './unload-saver'
 
-const MAX_LENGTH = 10000
+const MAX_LENGTH = VIEWER_LIMITS.summaryMaxChars
 
 type SaveStatus = 'idle' | 'pending' | 'saving' | 'saved' | 'error' | 'load-error'
 
@@ -34,84 +38,132 @@ interface SidebarSummaryProps {
   isAuthenticated?: boolean
 }
 
+interface PendingSummary {
+  temaId: number
+  content: string
+}
+
+function summaryUrl(temaId: number) {
+  return `/api/summaries/${temaId}`
+}
+
 export function SidebarSummary({ temaId, canAnnotate, isAuthenticated }: SidebarSummaryProps) {
   const [open, setOpen] = useLocalStorage('sidebar-right', true)
   const [status, setStatus] = useState<SaveStatus>('idle')
+  const [statusDetail, setStatusDetail] = useState<string | null>(null)
   const saveSeq = useRef(0)
+  /** Lo que el usuario ha cambiado en esta visita y aún no se ha enviado. */
+  const pendingRef = useRef<PendingSummary | null>(null)
+  /** Tema cuyo resumen ha cargado ESTA visita (null = aún no). */
+  const loadedTemaRef = useRef<number | null>(null)
 
-  const enterTema = useViewerStore((s) => s.enterTema)
   const loadSummary = useViewerStore((s) => s.loadSummary)
   const summaryRevision = useViewerStore((s) => s.summaryRevision)
   const storeRole = useViewerStore((s) => s.userRole)
   const authenticated = isAuthenticated ?? storeRole !== 'guest'
 
-  // Reinicia el estado si es otro tema (antes de pintar)
-  useLayoutEffect(() => {
-    enterTema(temaId)
-  }, [temaId, enterTema])
+  // Cada visita empieza con el estado limpio (y se limpia al salir).
+  useTemaVisit(temaId)
 
-  // Carga el resumen del tema actual
+  /** Actualiza el estado solo si `seq` es el último guardado lanzado. */
+  const reportStatus = useCallback((seq: number, next: SaveStatus, detail: string | null = null) => {
+    if (seq !== saveSeq.current) return
+    setStatus(next)
+    setStatusDetail(detail)
+  }, [])
+
+  // Guardado con debounce; el tema va como argumento para no guardar en otro.
+  const debouncedSave = useDebouncedCallback((id: number, content: string) => {
+    pendingRef.current = null
+    const seq = ++saveSeq.current
+    reportStatus(seq, 'saving')
+    fetch(summaryUrl(id), {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ content }),
+    })
+      .then(async (r) => {
+        if (!r.ok) throw await readApiError(r)
+        reportStatus(seq, 'saved')
+      })
+      .catch((error: unknown) => {
+        const detail = errorDetail(error)
+        reportStatus(seq, 'error', detail)
+        toast.error('No se ha podido guardar tu resumen', { description: detail })
+      })
+  }, 1000)
+
+  // Carga el resumen de esta visita
   useEffect(() => {
     if (!canAnnotate) return
     let cancelled = false
-    fetch(`/api/summaries/${temaId}`)
-      .then((r) => (r.ok ? r.json() : Promise.reject(new Error(String(r.status)))))
-      .then((data: { content?: string | null }) => {
+    loadedTemaRef.current = null
+    fetch(summaryUrl(temaId))
+      .then((r) => jsonOrThrow<{ content?: string | null }>(r))
+      .then((data) => {
         if (cancelled) return
+        // Lo que llega del servidor manda: fuera cualquier guardado programado antes.
+        debouncedSave.cancel()
+        pendingRef.current = null
         loadSummary(temaId, data?.content ?? '')
+        loadedTemaRef.current = temaId
         setStatus('idle')
+        setStatusDetail(null)
       })
-      .catch(() => {
+      .catch((error: unknown) => {
         // Sin carga no se edita ni se guarda: así no se pisa el resumen guardado.
-        if (!cancelled) setStatus('load-error')
+        if (cancelled) return
+        setStatus('load-error')
+        setStatusDetail(errorDetail(error))
       })
     return () => {
       cancelled = true
     }
-  }, [temaId, canAnnotate, loadSummary])
-
-  // Guardado con debounce; el tema va como argumento para no guardar en otro.
-  const debouncedSave = useDebouncedCallback((id: number, content: string) => {
-    const seq = ++saveSeq.current
-    setStatus('saving')
-    fetch(`/api/summaries/${id}`, {
-      method: 'PUT',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ content }),
-      keepalive: content.length < 30_000,
-    })
-      .then((r) => {
-        if (seq === saveSeq.current) setStatus(r.ok ? 'saved' : 'error')
-      })
-      .catch(() => {
-        if (seq === saveSeq.current) setStatus('error')
-      })
-  }, 1000)
+  }, [temaId, canAnnotate, loadSummary, debouncedSave])
 
   useEffect(() => {
-    // Solo ediciones del usuario y con el resumen del tema actual ya cargado
-    if (!canAnnotate || summaryRevision === 0) return
+    // Solo ediciones del usuario y con el resumen de esta visita ya cargado
+    if (!canAnnotate || summaryRevision === 0 || loadedTemaRef.current !== temaId) return
     const state = useViewerStore.getState()
     if (!state.summaryLoaded || state.temaId !== temaId) return
+    pendingRef.current = { temaId, content: state.summary }
     debouncedSave(temaId, state.summary)
   }, [summaryRevision, temaId, canAnnotate, debouncedSave])
 
-  // Al salir del tema o cerrar la pestaña se envía lo pendiente
+  // Al ocultar o cerrar la página se envía lo pendiente (ver unload-saver);
+  // al salir del tema dentro de la web, también.
   useEffect(() => {
-    const flush = () => debouncedSave.flush()
-    window.addEventListener('pagehide', flush)
+    const unregister = registerUnloadSave({
+      priority: UNLOAD_PRIORITY.summary,
+      peek: () => {
+        const pending = pendingRef.current
+        if (!pending) return null
+        return { url: summaryUrl(pending.temaId), body: JSON.stringify({ content: pending.content }) }
+      },
+      markSent: (result) => {
+        pendingRef.current = null
+        debouncedSave.cancel()
+        const seq = ++saveSeq.current
+        reportStatus(seq, 'saving')
+        void result.then((ok) => reportStatus(seq, ok ? 'saved' : 'error'))
+      },
+    })
     return () => {
-      window.removeEventListener('pagehide', flush)
-      flush()
+      unregister()
+      debouncedSave.flush()
     }
-  }, [temaId, debouncedSave])
+  }, [temaId, debouncedSave, reportStatus])
 
   const panel = (
     <SummaryPanel
       canAnnotate={canAnnotate}
       isAuthenticated={authenticated}
       status={status}
-      onEdit={() => setStatus('pending')}
+      statusDetail={statusDetail}
+      onEdit={() => {
+        setStatus('pending')
+        setStatusDetail(null)
+      }}
     />
   )
 
@@ -161,11 +213,13 @@ function SummaryPanel({
   canAnnotate,
   isAuthenticated,
   status,
+  statusDetail,
   onEdit,
 }: {
   canAnnotate: boolean
   isAuthenticated: boolean
   status: SaveStatus
+  statusDetail: string | null
   onEdit: () => void
 }) {
   const summary = useViewerStore((s) => s.summary)
@@ -242,6 +296,7 @@ function SummaryPanel({
               className={status === 'error' || status === 'load-error' ? 'text-destructive' : ''}
             >
               {STATUS_TEXT[status]}
+              {statusDetail && `: ${statusDetail}`}
             </span>
           </div>
         </>
