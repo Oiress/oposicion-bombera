@@ -1,7 +1,8 @@
 import Link from 'next/link'
 import { createSupabaseServerClient } from '@/lib/supabase/server'
+import { cn } from '@/lib/utils'
 import { ThemeToggle } from './theme-toggle'
-import { Button } from './ui/button'
+import { Button, buttonVariants } from './ui/button'
 import { logoutAction } from '@/app/actions/auth'
 
 export async function Nav() {
@@ -23,18 +24,14 @@ export async function Nav() {
         </Link>
 
         <nav className="flex items-center gap-2" aria-label="Navegación principal">
-          <Link href="/temas">
-            <Button variant="ghost" size="sm">
-              Temario
-            </Button>
+          <Link href="/temas" className={buttonVariants({ variant: 'ghost', size: 'sm' })}>
+            Temario
           </Link>
 
           {user ? (
             <>
-              <Link href="/cuenta">
-                <Button variant="ghost" size="sm">
-                  Mi cuenta
-                </Button>
+              <Link href="/cuenta" className={buttonVariants({ variant: 'ghost', size: 'sm' })}>
+                Mi cuenta
               </Link>
               <form action={logoutAction}>
                 <Button variant="outline" size="sm" type="submit">
@@ -44,15 +41,17 @@ export async function Nav() {
             </>
           ) : (
             <>
-              <Link href="/login">
-                <Button variant="ghost" size="sm">
-                  Entrar
-                </Button>
+              <Link href="/login" className={buttonVariants({ variant: 'ghost', size: 'sm' })}>
+                Entrar
               </Link>
-              <Link href="/register">
-                <Button size="sm" className="bg-[hsl(15,85%,50%)] hover:bg-[hsl(15,85%,42%)] text-white">
-                  Registrarse
-                </Button>
+              <Link
+                href="/register"
+                className={cn(
+                  buttonVariants({ size: 'sm' }),
+                  'bg-[hsl(15,85%,50%)] [a]:hover:bg-[hsl(15,85%,42%)] text-white'
+                )}
+              >
+                Registrarse
               </Link>
             </>
           )}

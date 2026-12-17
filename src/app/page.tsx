@@ -1,5 +1,6 @@
 import Link from 'next/link'
-import { Button } from '@/components/ui/button'
+import { buttonVariants } from '@/components/ui/button'
+import { cn } from '@/lib/utils'
 import { BookOpen, CheckCircle, Lock } from 'lucide-react'
 
 const HOW_IT_WORKS = [
@@ -44,18 +45,20 @@ export default function HomePage() {
             Específica en un solo lugar.
           </p>
           <div className="flex flex-wrap justify-center gap-4">
-            <Link href="/temas/general-01-constitucion">
-              <Button
-                size="lg"
-                className="bg-[hsl(15,85%,50%)] hover:bg-[hsl(15,85%,42%)] text-white px-8"
-              >
-                Probar Tema 1 gratis
-              </Button>
+            <Link
+              href="/temas/general-01-constitucion"
+              className={cn(
+                buttonVariants({ size: 'lg' }),
+                'bg-[hsl(15,85%,50%)] [a]:hover:bg-[hsl(15,85%,42%)] text-white px-8'
+              )}
+            >
+              Probar Tema 1 gratis
             </Link>
-            <Link href="/register">
-              <Button size="lg" variant="outline" className="px-8">
-                Registrarse
-              </Button>
+            <Link
+              href="/register"
+              className={cn(buttonVariants({ size: 'lg', variant: 'outline' }), 'px-8')}
+            >
+              Registrarse
             </Link>
           </div>
         </div>
@@ -101,10 +104,8 @@ export default function HomePage() {
             recibir las novedades.
           </p>
           <div className="mt-8">
-            <Link href="/register">
-              <Button variant="outline" size="lg">
-                Crear cuenta gratuita
-              </Button>
+            <Link href="/register" className={buttonVariants({ variant: 'outline', size: 'lg' })}>
+              Crear cuenta gratuita
             </Link>
           </div>
         </div>

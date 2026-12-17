@@ -1,20 +1,18 @@
 import { createSupabaseServerClient } from '@/lib/supabase/server'
 import { TemaCard } from '@/components/tema-card'
-import type { Tema } from '@/types/database'
+import type { Metadata } from 'next'
 
-export const metadata = {
+export const metadata: Metadata = {
   title: 'Temario — CEIS Murcia Oposiciones',
   description: 'Todos los temas de la oposición al CEIS Murcia, parte general y específica.',
 }
 
 export default async function TemasPage() {
   const supabase = await createSupabaseServerClient()
-  const { data: temasRaw, error } = await supabase
+  const { data: temas, error } = await supabase
     .from('temas')
     .select('*')
     .order('orden', { ascending: true })
-
-  const temas = temasRaw as Tema[] | null
 
   if (error || !temas) {
     return (

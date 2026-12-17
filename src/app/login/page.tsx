@@ -1,112 +1,19 @@
-'use client'
+import type { Metadata } from 'next'
+import { safeNextPath } from '@/app/auth/redirect'
+import { authErrorMessage } from '@/app/auth/messages'
+import { LoginForm } from './login-form'
 
-import { useState, useTransition } from 'react'
-import Link from 'next/link'
-import { useForm } from 'react-hook-form'
-import { zodResolver } from '@hookform/resolvers/zod'
-import { loginSchema, type LoginInput } from '@/lib/schemas'
-import { loginAction } from '@/app/actions/auth'
-import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
-import { Label } from '@/components/ui/label'
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
+export const metadata: Metadata = {
+  title: 'Iniciar sesión — CEIS Murcia',
+  description: 'Accede a tu cuenta para continuar estudiando el temario de bombero del CEIS Murcia.',
+}
 
-export default function LoginPage() {
-  const [serverError, setServerError] = useState<string | null>(null)
-  const [isPending, startTransition] = useTransition()
+export default async function LoginPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ [key: string]: string | string[] | undefined }>
+}) {
+  const { next, error } = await searchParams
 
-  const {
-    register,
-    handleSubmit,
-    formState: { errors },
-  } = useForm<LoginInput>({
-    resolver: zodResolver(loginSchema),
-  })
-
-  function onSubmit(data: LoginInput) {
-    setServerError(null)
-    const formData = new FormData()
-    formData.set('email', data.email)
-    formData.set('password', data.password)
-
-    startTransition(async () => {
-      const result = await loginAction(formData)
-      if (result?.error) {
-        setServerError(result.error)
-      }
-    })
-  }
-
-  return (
-    <div className="flex min-h-[calc(100vh-4rem)] items-center justify-center px-4 py-12">
-      <Card className="w-full max-w-md">
-        <CardHeader className="text-center">
-          <CardTitle className="text-2xl">Iniciar sesión</CardTitle>
-          <CardDescription>Accede a tu cuenta para continuar estudiando</CardDescription>
-        </CardHeader>
-        <CardContent>
-          <form onSubmit={handleSubmit(onSubmit)} noValidate className="space-y-4">
-            <div className="space-y-2">
-              <Label htmlFor="email">Correo electrónico</Label>
-              <Input
-                id="email"
-                type="email"
-                autoComplete="email"
-                aria-describedby={errors.email ? 'email-error' : undefined}
-                aria-invalid={!!errors.email}
-                {...register('email')}
-              />
-              {errors.email && (
-                <p id="email-error" className="text-sm text-destructive" role="alert">
-                  {errors.email.message}
-                </p>
-              )}
-            </div>
-
-            <div className="space-y-2">
-              <Label htmlFor="password">Contraseña</Label>
-              <Input
-                id="password"
-                type="password"
-                autoComplete="current-password"
-                aria-describedby={errors.password ? 'password-error' : undefined}
-                aria-invalid={!!errors.password}
-                {...register('password')}
-              />
-              {errors.password && (
-                <p id="password-error" className="text-sm text-destructive" role="alert">
-                  {errors.password.message}
-                </p>
-              )}
-            </div>
-
-            {serverError && (
-              <div
-                className="rounded-md bg-destructive/10 px-4 py-3 text-sm text-destructive"
-                role="alert"
-              >
-                {serverError}
-              </div>
-            )}
-
-            <Button
-              type="submit"
-              className="w-full bg-[hsl(15,85%,50%)] hover:bg-[hsl(15,85%,42%)] text-white"
-              disabled={isPending}
-              aria-busy={isPending}
-            >
-              {isPending ? 'Entrando...' : 'Iniciar sesión'}
-            </Button>
-          </form>
-
-          <p className="mt-6 text-center text-sm text-muted-foreground">
-            ¿No tienes cuenta?{' '}
-            <Link href="/register" className="font-medium text-[hsl(15,85%,50%)] hover:underline">
-              Regístrate gratis
-            </Link>
-          </p>
-        </CardContent>
-      </Card>
-    </div>
-  )
+  return <LoginForm next={safeNextPath(next)} initialError={authErrorMessage(error)} />
 }
