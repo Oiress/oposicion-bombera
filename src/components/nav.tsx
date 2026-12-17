@@ -1,15 +1,35 @@
 import Link from 'next/link'
+import { unstable_rethrow } from 'next/navigation'
+import type { User } from '@supabase/supabase-js'
 import { createSupabaseServerClient } from '@/lib/supabase/server'
+import { isSupabaseConfigured } from '@/lib/supabase/env'
+import { withTimeout } from '@/lib/supabase/timeout'
 import { cn } from '@/lib/utils'
 import { ThemeToggle } from './theme-toggle'
 import { Button, buttonVariants } from './ui/button'
 import { logoutAction } from '@/app/actions/auth'
 
+/**
+ * Usuario de la sesión, o null. La barra está en el layout raíz: si Supabase no
+ * está configurado, falla o tarda, se pinta como invitado en vez de tumbar la
+ * página entera.
+ */
+async function getNavUser(): Promise<User | null> {
+  if (!isSupabaseConfigured()) return null
+  try {
+    const supabase = await createSupabaseServerClient()
+    const { data } = await withTimeout(supabase.auth.getUser(), '[nav] getUser')
+    return data.user ?? null
+  } catch (error) {
+    // Deja pasar los errores internos de Next (p. ej. el de cookies() al prerenderizar).
+    unstable_rethrow(error)
+    console.error('[nav] No se pudo obtener el usuario de Supabase:', error)
+    return null
+  }
+}
+
 export async function Nav() {
-  const supabase = await createSupabaseServerClient()
-  const {
-    data: { user },
-  } = await supabase.auth.getUser()
+  const user = await getNavUser()
 
   return (
     <header className="sticky top-0 z-50 w-full border-b bg-background/80 backdrop-blur supports-[backdrop-filter]:bg-background/60">
