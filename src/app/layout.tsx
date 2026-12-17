@@ -3,6 +3,7 @@ import { Inter, Lora } from 'next/font/google'
 import { ThemeProvider } from 'next-themes'
 import { Toaster } from '@/components/ui/sonner'
 import { Nav } from '@/components/nav'
+import { metadataBaseUrl } from '@/app/auth/site-url'
 import './globals.css'
 
 const inter = Inter({
@@ -17,10 +18,30 @@ const lora = Lora({
   display: 'swap',
 })
 
+const SITE_NAME = 'CEIS Murcia — Preparación Oposiciones Bombero'
+const SITE_DESCRIPTION =
+  'Plataforma de estudio para las oposiciones al CEIS Murcia. Temario completo, parte general y específica.'
+
 export const metadata: Metadata = {
-  title: 'CEIS Murcia — Preparación Oposiciones Bombero',
-  description:
-    'Plataforma de estudio para las oposiciones al CEIS Murcia. Temario completo, parte general y específica.',
+  // Base para las URL absolutas de Open Graph y canonical. Sale de
+  // NEXT_PUBLIC_SITE_URL; si falta, http://localhost:3000.
+  metadataBase: metadataBaseUrl(),
+  title: SITE_NAME,
+  description: SITE_DESCRIPTION,
+  applicationName: 'CEIS Murcia',
+  openGraph: {
+    type: 'website',
+    locale: 'es_ES',
+    siteName: 'CEIS Murcia',
+    title: SITE_NAME,
+    description: SITE_DESCRIPTION,
+    url: '/',
+  },
+  twitter: {
+    card: 'summary',
+    title: SITE_NAME,
+    description: SITE_DESCRIPTION,
+  },
 }
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
