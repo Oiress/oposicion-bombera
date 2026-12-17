@@ -76,7 +76,11 @@ export default async function TemaPage({ params }: TemaPageProps) {
         </div>
       </div>
 
-      <SidebarSummary temaId={tema.id} canAnnotate={canAnnotate} />
+      <SidebarSummary
+        temaId={tema.id}
+        canAnnotate={canAnnotate}
+        isAuthenticated={userRole !== 'guest'}
+      />
     </div>
   )
 }
