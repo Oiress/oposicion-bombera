@@ -1,17 +1,28 @@
 'use client'
 
+import { useSyncExternalStore } from 'react'
 import { useTheme } from 'next-themes'
-import { Button } from './ui/button'
 import { Moon, Sun } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { Button } from './ui/button'
+
+const subscribe = () => () => {}
+
+/** false en el servidor y durante la hidratación; true después, ya en el cliente. */
+function useIsClient() {
+  return useSyncExternalStore(
+    subscribe,
+    () => true,
+    () => false
+  )
+}
 
 export function ThemeToggle() {
-  const { theme, setTheme } = useTheme()
-  const [mounted, setMounted] = useState(false)
+  const { resolvedTheme, setTheme } = useTheme()
+  const isClient = useIsClient()
 
-  useEffect(() => setMounted(true), [])
-
-  if (!mounted) {
+  // El tema real solo se conoce en el cliente: hasta entonces, un botón neutro
+  // para que el HTML del servidor y el de la hidratación coincidan.
+  if (!isClient) {
     return (
       <Button
         variant="ghost"
@@ -25,14 +36,16 @@ export function ThemeToggle() {
     )
   }
 
+  const isDark = resolvedTheme === 'dark'
+
   return (
     <Button
       variant="ghost"
       size="icon"
-      aria-label={theme === 'dark' ? 'Cambiar a modo claro' : 'Cambiar a modo oscuro'}
-      onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}
+      aria-label={isDark ? 'Cambiar a modo claro' : 'Cambiar a modo oscuro'}
+      onClick={() => setTheme(isDark ? 'light' : 'dark')}
     >
-      {theme === 'dark' ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
+      {isDark ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
     </Button>
   )
 }
