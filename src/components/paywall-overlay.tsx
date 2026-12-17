@@ -2,7 +2,18 @@ import Link from 'next/link'
 import { Button } from './ui/button'
 import { Lock } from 'lucide-react'
 
-export function PaywallOverlay() {
+interface PaywallOverlayProps {
+  /** Si el usuario tiene sesión iniciada. */
+  isAuthenticated?: boolean
+  /** Ruta relativa a la que volver tras iniciar sesión o registrarse (p. ej. el tema actual). */
+  nextPath?: string
+}
+
+function withNext(href: string, nextPath?: string) {
+  return nextPath ? `${href}?next=${encodeURIComponent(nextPath)}` : href
+}
+
+export function PaywallOverlay({ isAuthenticated = false, nextPath }: PaywallOverlayProps) {
   return (
     <div className="relative mt-8 rounded-xl border bg-gradient-to-b from-transparent to-background">
       {/* Fade gradient */}
@@ -14,20 +25,44 @@ export function PaywallOverlay() {
           <Lock className="h-7 w-7 text-[hsl(15,85%,50%)]" aria-hidden="true" />
         </div>
         <h2 className="text-xl font-bold">Contenido para suscriptores</h2>
-        <p className="max-w-sm text-sm text-muted-foreground">
-          Este tema está disponible en la versión premium. Regístrate o accede a tu cuenta
-          para desbloquear todo el temario.
-        </p>
-        <div className="flex flex-wrap justify-center gap-3">
-          <Link href="/register">
-            <Button className="bg-[hsl(15,85%,50%)] hover:bg-[hsl(15,85%,42%)] text-white">
-              Crear cuenta gratuita
-            </Button>
-          </Link>
-          <Link href="/login">
-            <Button variant="outline">Iniciar sesión</Button>
-          </Link>
-        </div>
+
+        {isAuthenticated ? (
+          <>
+            <p className="max-w-sm text-sm text-muted-foreground">
+              Este tema forma parte del temario premium. Con tu cuenta gratuita puedes estudiar
+              los temas gratuitos con subrayados, notas y resumen.
+            </p>
+            <div className="flex flex-wrap justify-center gap-3">
+              <Button variant="outline" nativeButton={false} render={<Link href="/temas" />}>
+                Ver todos los temas
+              </Button>
+            </div>
+          </>
+        ) : (
+          <>
+            <p className="max-w-sm text-sm text-muted-foreground">
+              Este tema está disponible en la versión premium. Crea una cuenta gratuita o inicia
+              sesión para seguir estudiando.
+            </p>
+            <div className="flex flex-wrap justify-center gap-3">
+              <Button
+                nativeButton={false}
+                render={<Link href={withNext('/register', nextPath)} />}
+                className="bg-[hsl(15,85%,50%)] hover:bg-[hsl(15,85%,42%)] text-white"
+              >
+                Crear cuenta gratuita
+              </Button>
+              <Button
+                variant="outline"
+                nativeButton={false}
+                render={<Link href={withNext('/login', nextPath)} />}
+              >
+                Iniciar sesión
+              </Button>
+            </div>
+          </>
+        )}
+
         <p className="text-xs text-muted-foreground">
           Próximamente disponible la suscripción premium.
         </p>
