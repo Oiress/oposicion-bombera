@@ -94,11 +94,17 @@ const coordinateSchema = z
 
 const rangeOffsetSchema = z.number().int().nonnegative().max(VIEWER_LIMITS.maxRangeOffset)
 
+/** Texto de una nota: no vacío (ni solo espacios) y con el tope de caracteres. */
+const noteContentSchema = z
+  .string()
+  .max(VIEWER_LIMITS.noteMaxChars)
+  .refine((s) => s.trim().length > 0, { message: 'La nota no puede estar vacía' })
+
 export const createAnnotationSchema = z.object({
   tema_id: temaIdSchema,
   paragraph_id: z.string().min(1).max(64),
   type: z.enum(['note', 'highlight']),
-  content: z.string().max(VIEWER_LIMITS.noteMaxChars).optional(),
+  content: noteContentSchema.optional(),
   color: z.enum(['yellow', 'green', 'pink', 'blue']).optional(),
   range_start: rangeOffsetSchema.optional(),
   range_end: rangeOffsetSchema.optional(),
@@ -110,10 +116,15 @@ export const createAnnotationSchema = z.object({
   { message: 'note requires content' }
 )
 
-export const updateAnnotationSchema = z.object({
-  content: z.string().max(VIEWER_LIMITS.noteMaxChars).optional(),
-  color: z.enum(['yellow', 'green', 'pink', 'blue']).optional(),
-})
+/** PATCH de una anotación: al menos un campo, y una nota nunca queda vacía. */
+export const updateAnnotationSchema = z
+  .object({
+    content: noteContentSchema.optional(),
+    color: z.enum(['yellow', 'green', 'pink', 'blue']).optional(),
+  })
+  .refine((d) => d.content !== undefined || d.color !== undefined, {
+    message: 'Indica al menos un campo que cambiar (content o color)',
+  })
 
 export const upsertSummarySchema = z.object({
   content: z.string().max(VIEWER_LIMITS.summaryMaxChars),
