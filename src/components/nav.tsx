@@ -33,17 +33,20 @@ export async function Nav() {
 
   return (
     <header className="sticky top-0 z-50 w-full border-b bg-background/80 backdrop-blur supports-[backdrop-filter]:bg-background/60">
-      <div className="container mx-auto flex h-16 items-center justify-between px-4">
+      <div className="container mx-auto flex h-16 items-center justify-between gap-2 px-4">
         <Link
           href="/"
-          className="flex items-center gap-2 font-bold text-lg tracking-tight"
+          className="flex shrink-0 items-center gap-2 whitespace-nowrap font-bold text-lg tracking-tight"
           aria-label="Inicio CEIS Oposiciones"
         >
           <span className="text-[hsl(15,85%,50%)]">🔥</span>
-          <span>CEIS Murcia</span>
+          {/* En móvil solo «CEIS» para que la barra quepa a 375 px */}
+          <span>
+            CEIS<span className="hidden sm:inline"> Murcia</span>
+          </span>
         </Link>
 
-        <nav className="flex items-center gap-2" aria-label="Navegación principal">
+        <nav className="flex items-center gap-1 sm:gap-2" aria-label="Navegación principal">
           <Link href="/temas" className={buttonVariants({ variant: 'ghost', size: 'sm' })}>
             Temario
           </Link>
