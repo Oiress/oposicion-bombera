@@ -29,3 +29,6 @@ export const BUCKET = 'temas-privados'
 
 /** Bucket privado de las imágenes de las usuarias (0010_personalizacion.sql). */
 export const BUCKET_PERSONAL = 'material-personal'
+
+/** Bucket privado de las imágenes de la propia web, p. ej. la ilustración de la portada (0011_recursos_privados.sql). */
+export const BUCKET_RECURSOS = 'recursos-privados'

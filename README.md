@@ -48,7 +48,7 @@ En local, `NEXT_PUBLIC_BASE_PATH` se deja vacío y `NEXT_PUBLIC_SITE_URL` vale `
 | `npm run build` | Compilación estática en `out/` (incluye la comprobación de tipos) |
 | `npm run lint` | ESLint |
 | `npm run typecheck` | Solo los tipos (`tsc --noEmit`), también de `scripts/` |
-| `node --env-file=.env.local scripts/<script>.mts` | Scripts de datos de Supabase: `copia-supabase`, `estado-supabase`, `aplicar-migraciones`, `cargar-catalogo`, `configurar-cuenta-unica` y `subir-temas` (ver [docs/temas-privados.md](docs/temas-privados.md)) |
+| `node --env-file=.env.local scripts/<script>.mts` | Scripts de datos de Supabase: `copia-supabase`, `estado-supabase`, `aplicar-migraciones`, `cargar-catalogo`, `configurar-cuenta-unica`, `subir-temas` y `subir-recursos` (ver [docs/temas-privados.md](docs/temas-privados.md)) |
 
 `next dev` de Next 16.5 reescribe `AGENTS.md` al arrancar; si aparece modificado, descarta el cambio con `git checkout -- AGENTS.md`.
 
@@ -109,7 +109,7 @@ La base de datos (`supabase/migrations`), el catálogo de temas (`supabase/catal
 1. **`.env.local`** con `NEXT_PUBLIC_SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY` (secreta), `SUPABASE_DB_URL` y `CUENTA_UNICA_EMAIL` (ver `.env.example`).
 2. **Copia de seguridad**: `scripts/copia-supabase.mts`. Queda en `temas-web-privado\copias\`, fuera del repositorio.
 3. **Estado** (solo lee): `scripts/estado-supabase.mts`.
-4. **Migraciones**: `scripts/aplicar-migraciones.mts` (simulación) y, si cuadra, con `--aplicar`. Aplica 0004 a 0010 y deja registradas 0001 y 0002.
+4. **Migraciones**: `scripts/aplicar-migraciones.mts` (simulación) y, si cuadra, con `--aplicar`. Aplica 0004 a 0011 y deja registradas 0001 y 0002.
 5. **Catálogo**: `scripts/cargar-catalogo.mts --simular` y luego sin `--simular`. Crea las tres oposiciones, sus bloques y temas, adopta las filas antiguas (conserva sus notas) y **oculta** las sobrantes (sin bloque y sin publicar: la web no las lista).
 6. **Cuenta única**: créala a mano en *Authentication → Users → Add user → Create new user*, con **Auto Confirm User**, y ejecuta `scripts/configurar-cuenta-unica.mts`, que pone su perfil como `premium` (el navegador no puede cambiar el rol).
 7. **Temas**: `scripts/subir-temas.mts --simular` (deja los JSON en `temas-web-privado\simulacion`) y luego sin `--simular` para compilarlos, subirlos al bucket privado y publicarlos. Cada tema sube en dos objetos: el tema sin preguntas y, aparte, su test. Cada `<Truco>` lleva su `clave` para que la usuaria pueda editar la mnemotecnia.

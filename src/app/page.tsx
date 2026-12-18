@@ -1,4 +1,4 @@
-import { Emblema } from '@/components/identidad/emblema'
+import { EmblemaPortada } from '@/components/identidad/emblema-portada'
 import { Pie } from '@/components/identidad/pie'
 import { logosDisponibles } from '@/components/oposiciones/logos'
 import { SelectorOposicion } from '@/components/oposiciones/selector-oposicion'
@@ -11,7 +11,8 @@ export default function HomePage() {
     <div className="banda-marina flex min-h-[calc(100vh-4rem)] flex-col">
       <section className="container mx-auto w-full max-w-6xl flex-1 px-4 pt-10 pb-12 sm:pt-14">
         <div className="mb-10 flex flex-col items-center text-center sm:mb-12">
-          <Emblema className="mb-6 h-24 w-[5.4rem]" />
+          {/* Con sesión, la ilustración privada; sin sesión, el emblema. */}
+          <EmblemaPortada />
           <div className="flex w-fit flex-col">
             <div className="franja-peligro-fina" aria-hidden="true" />
             <p className="rounded-sm bg-marino-profundo px-5 py-2 font-heading text-sm font-black tracking-[0.06em] text-ambar uppercase sm:text-base">

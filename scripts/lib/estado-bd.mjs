@@ -27,6 +27,7 @@ import { RAIZ } from './entorno.mjs'
  *   objetos_temas_privados: number | null,
  *   objetos_tests: number | null,
  *   objetos_material_personal: number | null,
+ *   objetos_recursos_privados: number | null,
  *   usuarios: string[] | null,
  * }} Estado
  */
@@ -160,6 +161,16 @@ export const DETECCION = {
                       'select count(*) as c from storage.buckets where id = ''material-personal'' and not public',
                       false, false, '')))[1]::text::int > 0 end`,
   },
+  '0011': {
+    descripcion: 'bucket recursos-privados (imágenes privadas de la web) y sus políticas',
+    sql: `${hayPolitica('storage', 'objects', 'recursos_privados_lectura')}
+      and ${hayPolitica('storage', 'objects', 'recursos_privados_restringe_lectura')}
+      and ${hayPolitica('storage', 'buckets', 'recursos_privados_bucket_sin_update')}
+      and case when to_regclass('storage.buckets') is null then false
+               else (xpath('//c/text()', query_to_xml(
+                      'select count(*) as c from storage.buckets where id = ''recursos-privados'' and not public',
+                      false, false, '')))[1]::text::int > 0 end`,
+  },
 }
 
 /** Migraciones locales: [{ version, nombre, fichero }], en orden. */
@@ -223,6 +234,8 @@ export function consultaDeEstado() {
       else (xpath('//c/text()', query_to_xml('select count(*) as c from storage.objects where bucket_id = ''temas-privados'' and name like ''%/tests/%''', false, false, '')))[1]::text::bigint end,
     'objetos_material_personal', case when to_regclass('storage.objects') is null then null
       else (xpath('//c/text()', query_to_xml('select count(*) as c from storage.objects where bucket_id = ''material-personal''', false, false, '')))[1]::text::bigint end,
+    'objetos_recursos_privados', case when to_regclass('storage.objects') is null then null
+      else (xpath('//c/text()', query_to_xml('select count(*) as c from storage.objects where bucket_id = ''recursos-privados''', false, false, '')))[1]::text::bigint end,
     'usuarios', case when to_regclass('auth.users') is null then null
       when to_regclass('public.profiles') is null then ${lista(usuariosSinPerfil)}
       else ${lista(usuariosConPerfil)} end

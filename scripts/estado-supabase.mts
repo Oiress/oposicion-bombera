@@ -4,12 +4,12 @@
 //
 // Necesita SUPABASE_DB_URL. Muestra qué migraciones están aplicadas (mirando
 // los objetos reales y el registro de la CLI), las tablas y sus filas, RLS,
-// políticas, privilegios de anon/authenticated, los buckets temas-privados y
-// material-personal y los usuarios con el correo enmascarado. No falla si
-// faltan tablas o esquemas.
-// Conoce las migraciones 0001 a 0010 (0009: tests aparte y test_intentos;
+// políticas, privilegios de anon/authenticated, los buckets temas-privados,
+// material-personal y recursos-privados y los usuarios con el correo
+// enmascarado. No falla si faltan tablas o esquemas.
+// Conoce las migraciones 0001 a 0011 (0009: tests aparte y test_intentos;
 // 0010: insertos, ediciones_truco, repaso_apartados, plan_estudio y el bucket
-// material-personal).
+// material-personal; 0011: el bucket recursos-privados).
 
 import { exigirEntorno, exigirUrlBaseDeDatos, fallar, leerArgumentos } from './lib/entorno.mjs'
 import { DETECCION, leerEstado, migracionesLocales, resumenMigraciones } from './lib/estado-bd.mjs'
@@ -64,6 +64,9 @@ function imprimir(estado: Estado) {
     const mp = estado.bucket.find((b) => b.startsWith('material-personal '))
     console.log(`  material-personal: ${mp ? `existe, ${estado.objetos_material_personal ?? 0} imágenes de las usuarias` : 'no existe (0010)'}`)
     if (mp?.includes('PÚBLICO')) console.log('  ¡PELIGRO! El bucket material-personal es público.')
+    const rp = estado.bucket.find((b) => b.startsWith('recursos-privados '))
+    console.log(`  recursos-privados: ${rp ? `existe, ${estado.objetos_recursos_privados ?? 0} objetos (imágenes de la web)` : 'no existe (0011)'}`)
+    if (rp?.includes('PÚBLICO')) console.log('  ¡PELIGRO! El bucket recursos-privados es público.')
   }
 
   console.log('\nUSUARIOS')

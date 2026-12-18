@@ -17,6 +17,7 @@ y las políticas del almacén (Storage).
 | `insertos`, `ediciones_truco`, `repaso_apartados` (textos e imágenes añadidos, mnemotecnias editadas, Taller del repaso) | tablas de `public` | cada usuario, sus filas (insertar exige poder leer el tema) |
 | `plan_estudio` (Planificador) | tabla de `public` | cada usuario, sus filas |
 | Imágenes de los insertos | bucket privado `material-personal`, ruta `<user_id>/<tema_id>/<uuid>.(webp\|jpg\|png)` | cada usuario, solo su carpeta |
+| Imágenes privadas de la propia web (la ilustración de la portada) | bucket privado `recursos-privados`, p. ej. `portada/futura-bombera.webp` | cualquier cuenta con sesión no anónima |
 | `profiles` (`role` free/premium) | tabla de `public` | cada usuario, la suya; nadie puede cambiarla salvo `service_role` |
 
 `public.puede_leer_tema(tema_id)` decide quién lee un tema: tiene que estar
@@ -41,6 +42,7 @@ la subcarpeta `publicar/<oposicion>/` de la carpeta privada (por defecto
 | 0008 | Datos de estudio: solo filas propias en temas legibles; colores nuevos (`orange`, `cyan`); `progress.aprendido` y `aprendido_at` (lo pone el servidor); claves únicas `(user_id, tema_id)` para los upsert; `own_profile_select`; y **barrido**: RLS activado en todas las tablas de `public`, y las que no tienen políticas quedan solo para `service_role` (por ejemplo `stripe_events`). |
 | 0009 | Tests aparte: `temas.tests_storage_path` (`<op>/tests/<slug>.json` o null) y `temas.num_preguntas` (0…500; 0 si y solo si no hay test); las dos políticas de lectura del almacén de 0007 (permisiva y restrictiva) reconocen también `tests_storage_path`, así que el test se lee exactamente cuando se lee su tema; tabla `test_intentos` (ver [Tests](#tests)). |
 | 0010 | Personalización: `insertos` (textos e imágenes en cualquier sitio del tema), `ediciones_truco` (versión propia de cada mnemotecnia), `repaso_apartados` (Taller del repaso), `plan_estudio` (Planificador) y bucket privado `material-personal` (imágenes, 3 MiB, webp/jpeg/png, cada usuario en su carpeta). Ver [Personalización](#personalización-del-tema-0010). |
+| 0011 | Bucket privado `recursos-privados` (1 MiB, webp/jpeg/png) para imágenes de la web que no pueden ir en el repositorio: lo lee cualquier cuenta con sesión no anónima; nadie sube, cambia ni borra desde el navegador; el bucket no se puede tocar. Ver [Imágenes privadas de la web](#imágenes-privadas-de-la-web-0011). |
 
 Todas son idempotentes: se pueden volver a aplicar sin efectos.
 
@@ -65,6 +67,9 @@ Todas son idempotentes: se pueden volver a aplicar sin efectos.
 - `insertos`, `ediciones_truco`, `repaso_apartados` y `plan_estudio`: solo
   filas propias con sesión no anónima; `anon`, nada. Ver
   [Personalización](#personalización-del-tema-0010).
+- `recursos-privados`: lo lee cualquier cuenta con sesión no anónima; `anon`
+  y las sesiones anónimas, nada; solo `service_role` escribe. Sus barreras
+  restrictivas solo miran ese bucket.
 
 Probado con PGlite: 78 comprobaciones (anon, free, premium, anónimo y
 service_role; objetos del bucket, temas sin publicar, anotaciones de otro
@@ -77,7 +82,13 @@ dos escenarios (base vacía con 0001…0010, y base como la de producción con
 0001…0009 y datos, más 0010): las cuatro tablas (filas propias, otra usuaria,
 tema no legible, anónimos, límites, formatos, cascadas, privilegios por
 columna), el bucket `material-personal` (carpetas, rutas, tipos, políticas
-amplias a mano) y que `temas-privados` sigue leyéndose igual.
+amplias a mano) y que `temas-privados` sigue leyéndose igual. La 0011, con
+142 más en dos escenarios (base vacía con 0001…0011, y base como la de
+producción con 0001…0010 y datos, más 0011): sin sesión no se lee ni se
+lista nada, la sesión anónima no lee, una cuenta normal sí, nadie sube,
+cambia ni borra (tampoco con políticas amplias creadas a mano), el bucket no
+se cambia ni se borra, y las políticas de `temas-privados` y
+`material-personal` no cambian.
 
 ## Variables (`.env.local`, nunca en git)
 
@@ -137,7 +148,7 @@ políticas, columnas, bucket), no solo el registro.
 3. **Simulación**:
    `node --env-file=.env.local scripts/aplicar-migraciones.mts`
    Esperado en producción: registrar 0001 y 0002 como ya aplicadas; aplicar
-   0004, 0005, 0006, 0007, 0008, 0009 y 0010. La 0003 de Stripe **no** se registra (no hay
+   0004, 0005, 0006, 0007, 0008, 0009, 0010 y 0011 (o solo las que falten). La 0003 de Stripe **no** se registra (no hay
    fichero local; registrarla rompería `db push`).
 4. **Aplicar**:
    `node --env-file=.env.local scripts/aplicar-migraciones.mts --aplicar`
@@ -147,6 +158,8 @@ políticas, columnas, bucket), no solo el registro.
 5. **Catálogo**: `node --env-file=.env.local scripts/cargar-catalogo.mts` (ver abajo).
 6. **Cuenta única**: `node --env-file=.env.local scripts/configurar-cuenta-unica.mts`.
 7. **Temas**: `node --env-file=.env.local scripts/subir-temas.mts`.
+   **Imágenes privadas de la web** (tras la 0011):
+   `node --env-file=.env.local scripts/subir-recursos.mts` (ver abajo).
 8. **Auth** (en el panel): Authentication > Sign In / Providers: desactiva
    *Allow new users to sign up* y *Anonymous sign-ins*.
 
@@ -270,6 +283,42 @@ otra, siempre fuera del repositorio).
 Para actualizar un tema, edita el `.mdx` y vuelve a subirlo: se sobrescriben
 el tema y su test. Para despublicarlo, pon `published=false` en el panel
 (Table editor > temas): deja de leerse el tema y también su test.
+
+### Imágenes privadas de la web (0011)
+
+Algunas imágenes de la propia web no pueden ir en el repositorio (es público)
+ni en `public/`: por ejemplo la ilustración del planificador que la portada
+enseña, en lugar del emblema, a quien ha iniciado sesión. Viven en la carpeta
+privada y se suben al bucket privado `recursos-privados`:
+
+| Carpeta privada | Bucket |
+| --- | --- |
+| `temas-web-privado\portada\futura-bombera.webp` (900 × 1273, WebP sin metadatos) | `recursos-privados/portada/futura-bombera.webp` |
+
+```
+node --env-file=.env.local scripts/subir-recursos.mts --simular   # comprueba sin conectarse
+node --env-file=.env.local scripts/subir-recursos.mts             # sube (sobrescribe)
+```
+
+- Comprueba que cada imagen existe, que su contenido es del tipo de su
+  extensión (WebP, JPEG o PNG) y que no pasa de 1 MiB (el límite del bucket).
+- Sube con la clave de servidor, `upsert`, su `content-type` y
+  `cache-control: max-age=3600`. Nunca imprime claves ni correos.
+- `--simular` no lee las variables de Supabase ni se conecta.
+- Desde una copia de trabajo (git worktree) hay que definir
+  `TEMAS_WEB_PRIVADO_DIR`.
+
+La web (`src/lib/recursos-privados.ts`) pide una URL firmada de una hora
+solo si hay sesión de una cuenta no anónima y la guarda solo en memoria
+(nunca en `localStorage` ni `sessionStorage`); la olvida al cerrar sesión.
+Si la imagen no existe o falla la red, la portada se queda con el emblema
+sin mostrar errores. Usa `createSignedUrls` con una sola ruta: si el objeto
+no existe, la API responde 200 con el error dentro, y el navegador no apunta
+un 400 en la consola.
+
+Para cambiar la ilustración, sustituye el fichero de la carpeta privada y
+vuelve a ejecutar `subir-recursos`. Para añadir otra imagen, añádela a la
+lista `RECURSOS` del script.
 
 ## Tests
 

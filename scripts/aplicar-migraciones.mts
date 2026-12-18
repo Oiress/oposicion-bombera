@@ -4,9 +4,10 @@
 //   node --env-file=.env.local scripts/aplicar-migraciones.mts --aplicar   (aplica)
 //   … --aplicar --sin-copia   (aplica aunque no haya copia de seguridad de hoy)
 //
-// Conoce 0001 a 0010 (ver DETECCION en scripts/lib/estado-bd.mjs). Si
+// Conoce 0001 a 0011 (ver DETECCION en scripts/lib/estado-bd.mjs). Si
 // aplica la 0009 o la 0010, después hay que volver a subir los temas con
-// subir-temas (0009: tests aparte; 0010: clave de cada <Truco>).
+// subir-temas (0009: tests aparte; 0010: clave de cada <Truco>). Si aplica la
+// 0011, después hay que subir las imágenes privadas con subir-recursos.
 //
 // Decide qué falta mirando los OBJETOS reales (tablas, columnas, políticas,
 // restricciones), no solo el registro de la CLI: en producción 0001 y 0002 (y
@@ -152,6 +153,9 @@ async function main() {
       con0010 ? 'poner a cada <Truco> su clave (para editar las mnemotecnias)' : null,
     ].filter(Boolean).join(' y ')
     console.log(`Siguiente paso: publica la web y vuelve a subir los temas (scripts/subir-temas.mts) para ${motivos}.`)
+  }
+  if (pendientes.some((m) => m.version === '0011')) {
+    console.log('Siguiente paso: sube las imágenes privadas de la web (scripts/subir-recursos.mts).')
   }
 }
 
