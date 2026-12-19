@@ -29,6 +29,7 @@ import {
 } from 'lucide-react'
 import { esClaveTruco } from '@/lib/personalizacion/tipos'
 import { ANNOTATION_UI_ATTR } from './highlight-renderer'
+import { atributoMargen, enDosColumnas, etiquetaDe, lineasCabecera, lineasEnMargen } from './margen'
 import { TrucoEditable } from './truco-editable'
 
 /*
@@ -43,7 +44,9 @@ import { TrucoEditable } from './truco-editable'
  * - Lo que se añade dentro de un bloque anotable (el estado de una opción de
  *   Pregunta) va en un componente sin `children` y con data-annotation-ui,
  *   para que no cuente en esas posiciones.
- * - Estilos en globals.css (clases t-*).
+ * - Estilos en globals.css (clases t-*). Los recuadros cortos llevan
+ *   `data-margen` y las listas de elementos cortos `data-columnas`: en modo
+ *   amplio, con sitio, van al margen o en dos columnas (margen.ts, visor.css).
  */
 
 type Prop = unknown
@@ -87,7 +90,12 @@ export function Epigrafes({ fuente, children }: ConHijos & { fuente?: Prop }) {
 /** Normas que se estudian. */
 export function Normativa({ children }: ConHijos) {
   return (
-    <div className="t-caja t-normativa" role="note" aria-label="Normativa">
+    <div
+      className="t-caja t-normativa"
+      role="note"
+      aria-label="Normativa"
+      data-margen={atributoMargen(lineasCabecera() + lineasEnMargen(children))}
+    >
       <div className="t-cab">
         <Scale {...ICONO} />
         Normativa
@@ -134,8 +142,14 @@ export function Articulo({
  */
 export function Truco({ titulo, emoji, clave, children }: ConHijos & { titulo?: Prop; emoji?: Prop; clave?: Prop }) {
   const k = texto(clave)
+  const t = texto(titulo)
   return (
-    <TrucoEditable titulo={texto(titulo)} emoji={texto(emoji)} clave={esClaveTruco(k) ? k : undefined}>
+    <TrucoEditable
+      titulo={t}
+      emoji={texto(emoji)}
+      clave={esClaveTruco(k) ? k : undefined}
+      lineas={lineasCabecera(t) + lineasEnMargen(children)}
+    >
       {children}
     </TrucoEditable>
   )
@@ -145,7 +159,12 @@ export function Truco({ titulo, emoji, clave, children }: ConHijos & { titulo?: 
 export function OjoExamen({ titulo, children }: ConHijos & { titulo?: Prop }) {
   const t = texto(titulo)
   return (
-    <div className="t-caja t-ojo" role="note" aria-label={t ? `Ojo, examen: ${t}` : 'Ojo, examen'}>
+    <div
+      className="t-caja t-ojo"
+      role="note"
+      aria-label={t ? `Ojo, examen: ${t}` : 'Ojo, examen'}
+      data-margen={atributoMargen(lineasCabecera(t) + lineasEnMargen(children))}
+    >
       <div className="t-cab">
         <Siren {...ICONO} />
         <span className="t-chip">Ojo examen</span>
@@ -160,7 +179,12 @@ export function OjoExamen({ titulo, children }: ConHijos & { titulo?: Prop }) {
 export function Importante({ titulo, children }: ConHijos & { titulo?: Prop }) {
   const t = texto(titulo) ?? 'Importante'
   return (
-    <div className="t-caja t-importante" role="note" aria-label={`Importante: ${t}`}>
+    <div
+      className="t-caja t-importante"
+      role="note"
+      aria-label={`Importante: ${t}`}
+      data-margen={atributoMargen(lineasCabecera(t) + lineasEnMargen(children))}
+    >
       <div className="t-cab">
         <TriangleAlert {...ICONO} />
         <span className="t-cab-titulo">{t}</span>
@@ -173,7 +197,12 @@ export function Importante({ titulo, children }: ConHijos & { titulo?: Prop }) {
 /** Recordatorio corto o conexión con otro tema. */
 export function Recuerda({ children }: ConHijos) {
   return (
-    <div className="t-caja t-recuerda" role="note" aria-label="Recuerda">
+    <div
+      className="t-caja t-recuerda"
+      role="note"
+      aria-label="Recuerda"
+      data-margen={atributoMargen(lineasCabecera() + lineasEnMargen(children))}
+    >
       <div className="t-cab">
         <span className="t-chip">
           <Flame {...ICONO} />
@@ -363,7 +392,7 @@ export function Pregunta({ respuesta, children }: ConHijos & { respuesta?: Prop 
 
   const hijos = Children.toArray(children)
   // La primera lista es la de las opciones.
-  const posLista = hijos.findIndex((c) => isValidElement(c) && (c.type === 'ul' || c.type === 'ol'))
+  const posLista = hijos.findIndex((c) => isValidElement(c) && ['ul', 'ol'].includes(etiquetaDe(c.type) ?? ''))
   const contenido = hijos.map((child, pos) => {
     if (pos !== posLista || !isValidElement<ConHijos>(child)) return child
     const items = Children.toArray(child.props.children).filter((item) => isValidElement<ConHijos>(item))
@@ -446,6 +475,30 @@ export function Explicacion({ children }: ConHijos) {
     </div>
   )
 }
+
+// ── Listas ────────────────────────────────────────────────────────────────────
+
+type ListaProps = ConHijos & Record<string, unknown>
+
+/** <ul> del tema: con muchos elementos cortos lleva data-columnas (dos columnas en modo amplio). */
+export function ListaUl({ children, ...props }: ListaProps) {
+  return (
+    <ul {...props} data-columnas={enDosColumnas(children) ? '' : undefined}>
+      {children}
+    </ul>
+  )
+}
+ListaUl.displayName = 'Lista(ul)'
+
+/** <ol> del tema (ver ListaUl). */
+export function ListaOl({ children, ...props }: ListaProps) {
+  return (
+    <ol {...props} data-columnas={enDosColumnas(children) ? '' : undefined}>
+      {children}
+    </ol>
+  )
+}
+ListaOl.displayName = 'Lista(ol)'
 
 // ── En línea ──────────────────────────────────────────────────────────────────
 // Solo envuelven su texto: no añaden caracteres (los subrayados cuentan

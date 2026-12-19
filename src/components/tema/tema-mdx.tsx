@@ -20,6 +20,7 @@ import { MDXRemote, type MDXRemoteSerializeResult } from 'next-mdx-remote'
 import type { MDXComponents } from 'mdx/types'
 import { cn } from '@/lib/utils'
 import { COMPONENTES_EXTRA } from './componentes-extra'
+import { ListaOl, ListaUl } from './componentes-mdx'
 import { NoteMarginIcon } from './note-margin-icon'
 import { HighlightedContent } from './highlight-renderer'
 import { HuecoInsertos } from './insertos'
@@ -180,6 +181,9 @@ const BASE_COMPONENTS: MDXComponents = {
   h5: makeAnnotatableBlock('h5'),
   h6: makeAnnotatableBlock('h6'),
   li: makeAnnotatableBlock('li'),
+  // Listas: con muchos elementos cortos se reparten en dos columnas (modo amplio).
+  ul: ListaUl,
+  ol: ListaOl,
   blockquote: makeAnnotatableBlock('blockquote'),
   table: AnnotatableTable,
 }

@@ -19,6 +19,7 @@ import { LIMITES } from '@/lib/personalizacion/tipos'
 import { errorDetail } from '@/lib/supabase/errors'
 import { ANNOTATION_UI_ATTR } from './highlight-renderer'
 import { EditorTexto } from './insertos'
+import { atributoMargen, lineasCabecera, lineasDeTexto } from './margen'
 import { aMarkdownSencillo, MarkdownSencillo } from './markdown-sencillo'
 import { usePersonalizacion } from './personalizacion-store'
 
@@ -29,6 +30,8 @@ interface TrucoProps {
   emoji?: string
   /** truco:<hash>. Sin clave (temas antiguos) no se ofrece editar. */
   clave?: string
+  /** Líneas que ocuparía el original en el margen (modo amplio; ver margen.ts). */
+  lineas?: number
   children?: ReactNode
 }
 
@@ -39,7 +42,7 @@ interface TrucoProps {
  * en la página (oculto mientras se ve su versión): así sus subrayados y notas
  * no se pierden.
  */
-export function TrucoEditable({ titulo, emoji, clave, children }: TrucoProps) {
+export function TrucoEditable({ titulo, emoji, clave, lineas = Infinity, children }: TrucoProps) {
   const temaId = usePersonalizacion((s) => s.temaId)
   const edicion = usePersonalizacion((s) => (clave ? s.ediciones[clave] : undefined))
   const cargada = usePersonalizacion((s) => s.cargaEdiciones === 'listo')
@@ -53,6 +56,11 @@ export function TrucoEditable({ titulo, emoji, clave, children }: TrucoProps) {
   const tuya = !!edicion && !verOriginal && !editando
   const t = tuya ? edicion.titulo : titulo
   const e = tuya ? edicion.emoji ?? undefined : emoji
+  // Al margen si es corta (la versión que se ve); mientras se edita, en la
+  // columna del texto, donde el editor tiene sitio.
+  const margen = editando
+    ? undefined
+    : atributoMargen(tuya ? lineasCabecera(edicion.titulo) + lineasDeTexto(edicion.contenido) : lineas)
 
   async function restaurar() {
     if (!clave || temaId === null) return
@@ -74,6 +82,7 @@ export function TrucoEditable({ titulo, emoji, clave, children }: TrucoProps) {
     <div
       className="t-caja t-truco"
       data-tuya={tuya ? '' : undefined}
+      data-margen={margen}
       role="note"
       aria-label={`${t ? `Truco: ${t}` : 'Truco'}${tuya ? ' (tu versión)' : ''}`}
     >

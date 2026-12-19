@@ -1,6 +1,7 @@
 /* ═══════════════════════════════════════════════════════════════════════════
    VISOR DEL TEMA · lo añadido por la usuaria, mnemotecnias editables, modo
-   amplio y sitio del botón del repaso. Se importa desde tema-page.tsx.
+   amplio («libro con margen») y sitio del botón del repaso. Se importa desde
+   tema-page.tsx.
 
    «Añadido tuyo»: tinta azul de bolígrafo (la de sus apuntes en el iPad) con
    borde discontinuo, para que se distinga de un vistazo del contenido del
@@ -508,7 +509,7 @@
   }
 }
 
-/* ── Modo amplio ───────────────────────────────────────────────────────────── */
+/* ── Modo amplio por debajo de 50rem de visor (tableta) ───────────────────── */
 @media (min-width: 48rem) {
   /* Fichas y epígrafes con más columnas cuando hay sitio */
   [data-modo='amplio'] .t-fichas {
@@ -527,8 +528,164 @@
   }
 }
 
-/* Modo amplio en pantallas grandes: letra un poco mayor para que las líneas largas se lean bien */
-@media (min-width: 80rem) {
+/* ═══════════════════════════════════════════════════════════════════════════
+   MODO AMPLIO · «LIBRO CON MARGEN»
+
+   Manda el ancho del visor (la columna con scroll, .visor-scroll), no el de
+   la ventana: la barra de secciones y los paneles cambian el sitio que queda.
+     - Menos de 50rem: como el modo página.
+     - De 50 a 65rem: una columna de texto de 42rem; las tablas, las fichas,
+       los epígrafes y el repaso se alargan hasta el borde derecho, y las
+       listas de muchos elementos cortos van en dos columnas.
+     - 65rem o más: texto en una columna cómoda (~70 caracteres por línea) y, a
+       su derecha, una columna de margen con los recuadros cortos (data-margen,
+       ver margen.ts) a la altura del bloque detrás del que están. Los h2, las
+       tablas, las fichas, los epígrafes y el repaso ocupan texto + margen.
+     - 100rem o más: lo mismo con la letra a 18 px y todo un poco más ancho.
+
+   Geometría: el <article> ocupa texto + margen (la capa del dibujo, que lo
+   cubre, cubre también el margen). Lo que va en la columna del texto deja
+   libre la franja de la derecha (margin-right: --vx-extra). Los recuadros del
+   margen son float: right en esa franja: no hace falta medir con JavaScript,
+   clear: right los apila hacia abajo si se juntan (nunca se solapan) y aguanta
+   cualquier cambio de tamaño. De lo que va a todo el ancho:
+     - las tablas, las fichas y el repaso son contextos de formato propios: si
+       a su lado hay un recuadro, se estrechan hasta la columna del texto en vez
+       de bajar (así no quedan huecos en blanco); si no, ocupan todo el ancho;
+     - los h2 y los epígrafes empiezan sección: bajan hasta debajo de lo que
+       haya en el margen (clear: right).
+
+   Las medidas son propiedades registradas (@property <length>): se resuelven
+   una vez, en la columna, con las unidades del visor (cqi), y se heredan ya
+   en píxeles (dentro hay otros contenedores, como las tarjetas).
+   ═══════════════════════════════════════════════════════════════════════════ */
+
+@property --vx-margen {
+  syntax: '<length>';
+  inherits: true;
+  initial-value: 0px;
+}
+@property --vx-medida {
+  syntax: '<length>';
+  inherits: true;
+  initial-value: 0px;
+}
+@property --vx-extra {
+  syntax: '<length>';
+  inherits: true;
+  initial-value: 0px;
+}
+
+.visor-scroll {
+  container: visor / inline-size;
+}
+
+/* ── Una columna con lo ancho a lo ancho (50rem o más) ─────────────────────── */
+@container visor (min-width: 50rem) {
+  [data-modo='amplio'] .visor-ancho {
+    /* 6rem = 2 × 2rem de relleno de la columna + 2rem del margen de las notas */
+    --vx-medida: min(42rem, 100cqi - 6rem);
+    --vx-extra: max(0px, 100cqi - 6rem - var(--vx-medida));
+  }
+  [data-modo='amplio'] .visor-lectura {
+    padding-inline: 2rem;
+  }
+
+  /* Columna del texto: lo del artículo deja libre la franja de la derecha… */
+  [data-modo='amplio'] .tema-content > *,
+  [data-modo='amplio'] .tema-content > .tuyo-hueco > * {
+    margin-right: var(--vx-extra);
+  }
+  /* …salvo lo que va a todo el ancho: tablas (sin scroll si caben), fichas,
+     epígrafes, repaso y los h2 como cabecera de sección */
+  [data-modo='amplio'] .tema-content > :is(.tema-tabla, h2, .t-epigrafes, .t-fichas, .t-repaso, .tuyo-hueco) {
+    margin-right: 0;
+  }
+  [data-modo='amplio'] .tema-content .tema-tabla table {
+    width: 100%;
+  }
+
+  /* Listas de muchos elementos cortos: dos columnas, sin partir ninguno */
+  [data-modo='amplio'] .tema-content :is(ul, ol)[data-columnas]:not(:has(.tuyo-hueco)):not(:is(li, .t-pasos, .t-epigrafes, .t-ficha, .t-esquema, .t-pregunta, [data-margen]) *) {
+    columns: 2;
+    column-gap: 3.75rem;
+  }
+  [data-modo='amplio'] .tema-content :is(ul, ol)[data-columnas]:not(:has(.tuyo-hueco)):not(:is(li, .t-pasos, .t-epigrafes, .t-ficha, .t-esquema, .t-pregunta, [data-margen]) *) > li {
+    position: relative;
+    break-inside: avoid;
+    margin-top: 0;
+    margin-bottom: 0.6em;
+  }
+  /* El icono de nota, junto a su elemento (también en la segunda columna) */
+  [data-modo='amplio'] .tema-content :is(ul, ol)[data-columnas]:not(:has(.tuyo-hueco)):not(:is(li, .t-pasos, .t-epigrafes, .t-ficha, .t-esquema, .t-pregunta, [data-margen]) *) > li > .note-margin-icon {
+    left: -3.4rem;
+  }
+}
+
+/* ── Libro con margen (65rem o más) ────────────────────────────────────────── */
+@container visor (min-width: 65rem) {
+  [data-modo='amplio'] .visor-ancho {
+    /* 8,5rem = 6rem de rellenos + 2,5rem de calle entre el texto y el margen */
+    --vx-margen: clamp(16rem, (100cqi - 8.5rem) * 0.34, 21rem);
+    --vx-medida: min(42rem, 100cqi - 8.5rem - var(--vx-margen));
+    --vx-extra: calc(2.5rem + var(--vx-margen));
+    max-width: calc(var(--vx-medida) + var(--vx-extra) + 6rem);
+  }
+  /* El artículo contiene los recuadros del margen (no se salen por abajo) */
+  [data-modo='amplio'] .visor-lectura .tema-content {
+    display: flow-root;
+  }
+  /* Cabeceras de sección: debajo de lo que quede en el margen */
+  [data-modo='amplio'] .tema-content > :is(h2, .t-epigrafes) {
+    clear: right;
+  }
+
+  /* Los huecos de lo añadido: bloques normales para que sus recuadros puedan
+     salir al margen (un flex no deja flotar a sus hijos) */
+  [data-modo='amplio'] .tema-content .tuyo-hueco {
+    display: block;
+    margin: 0;
+  }
+  [data-modo='amplio'] .tema-content .tuyo-hueco > * {
+    margin-block: 0.75rem;
+  }
+
+  /*
+   * Al margen: los recuadros cortos y lo añadido corto que cuelgan del
+   * artículo. Se quedan en la columna del texto:
+   *   - mientras se edita algo dentro (el editor necesita sitio);
+   *   - si justo detrás empieza sección (un h2), porque el h2 tendría que
+   *     bajar hasta debajo del recuadro y dejaría un hueco en blanco;
+   *   - lo añadido dentro de un elemento de lista (iría en otra caja).
+   */
+  [data-modo='amplio'] :is(.tema-content > [data-margen], .tema-content > .tuyo-hueco > [data-margen]):not(
+      :has(.tuyo-editor, .tuyo-form, .t-truco-editor),
+      :has(+ h2, + :is(h3, h4) + h2),
+      .tuyo-hueco:has(+ h2, + :is(h3, h4) + h2) > *
+    ) {
+    float: right;
+    clear: right;
+    width: var(--vx-margen);
+    margin: 0.25rem 0 1.25rem 2.5rem;
+    font-size: 0.9375rem;
+    line-height: 1.6;
+  }
+  /* El icono de nota de lo que va en un recuadro, a su izquierda: en la calle
+     si está en el margen; donde siempre si se ha quedado en el texto. */
+  [data-modo='amplio'] .tema-content [data-margen] {
+    position: relative;
+  }
+  [data-modo='amplio'] .tema-content [data-margen] .note-margin-icon {
+    left: -2rem;
+  }
+}
+
+/* ── Libro con margen en pantallas muy anchas (100rem o más) ───────────────── */
+@container visor (min-width: 100rem) {
+  [data-modo='amplio'] .visor-ancho {
+    --vx-margen: clamp(16rem, (100cqi - 8.5rem) * 0.34, 24rem);
+    --vx-medida: min(44.5rem, 100cqi - 8.5rem - var(--vx-margen));
+  }
   [data-modo='amplio'] .tema-content.prose {
     font-size: 1.125rem;
   }

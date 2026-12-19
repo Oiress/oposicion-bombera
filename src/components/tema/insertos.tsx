@@ -44,6 +44,7 @@ import { ANCHOS, ANCHO_ETIQUETA, LIMITES, type InsertoAncho, type Inserto } from
 import { errorDetail } from '@/lib/supabase/errors'
 import { cn } from '@/lib/utils'
 import { ANNOTATION_UI_ATTR } from './highlight-renderer'
+import { atributoMargen, lineasDeTexto } from './margen'
 import { alternarLista, alternarMarca, MarkdownSencillo, type EdicionTexto } from './markdown-sencillo'
 import { usePersonalizacion } from './personalizacion-store'
 import { getScrollContainer } from './progress-tracker'
@@ -235,12 +236,22 @@ function InsertoVista({ inserto, primero, ultimo }: { inserto: Inserto; primero:
   }
 
   const sinUbicar = usePersonalizacion((s) => s.pids !== null && inserto.ancla_pid !== null && !s.pids.has(inserto.ancla_pid))
+  // Modo amplio: los textos cortos y las imágenes pequeñas o medianas van al
+  // margen (margen.ts); mientras se editan, en la columna del texto.
+  const margen = editando
+    ? undefined
+    : esImagen
+      ? inserto.ancho === 'completa'
+        ? undefined
+        : ''
+      : atributoMargen(2 + lineasDeTexto(inserto.texto ?? ''))
 
   return (
     <section
       className={cn('tuyo', esImagen && 'tuyo-imagen', moviendoEste && 'tuyo-moviendo')}
       data-inserto={inserto.id}
       data-ancho={esImagen ? inserto.ancho : undefined}
+      data-margen={margen}
       aria-labelledby={etiquetaId}
       tabIndex={-1}
     >

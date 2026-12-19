@@ -203,10 +203,13 @@ export function TemaPage({ oposicion }: { oposicion: OposicionSlug }) {
   // Formato 2: el tema va sin preguntas y su test está en el apartado Tests.
   const preguntasTest = content.content.formato === 2 ? (content.content.preguntas ?? tema.num_preguntas) : 0
 
-  // Modo amplio (solo desde md): la columna aprovecha el ancho del visor, que
-  // puede ser más estrecho que la ventana (barra lateral de secciones).
+  // Modo amplio (solo desde md): «libro con margen». Lo que manda es el ancho
+  // del visor (container queries en visor.css), que puede ser más estrecho que
+  // la ventana (barra lateral de secciones): con sitio, texto y una columna de
+  // margen con los recuadros cortos; con algo menos, una columna con las tablas
+  // a lo ancho; si no, como el modo página.
   const amplio = modo === 'amplio'
-  const ancho = amplio ? 'max-w-[47rem] md:max-w-[88rem]' : 'max-w-[47rem]'
+  const ancho = amplio ? 'visor-ancho max-w-[47rem] md:max-w-[88rem]' : 'max-w-[47rem]'
 
   return (
     <div
@@ -216,7 +219,7 @@ export function TemaPage({ oposicion }: { oposicion: OposicionSlug }) {
     >
       <SidebarToc temaId={tema.id} canAnnotate amplio={amplio} />
 
-      <div className="min-w-0 flex-1 overflow-y-auto" id={SCROLL_CONTAINER_ID}>
+      <div className="visor-scroll min-w-0 flex-1 overflow-y-auto" id={SCROLL_CONTAINER_ID}>
         <ViewerHeader
           key={tema.id}
           oposicion={oposicion}
@@ -233,7 +236,7 @@ export function TemaPage({ oposicion }: { oposicion: OposicionSlug }) {
           ancho={ancho}
         />
         <BarraAnadir variante="escritorio" amplio={amplio} ancho={ancho} />
-        <div className={cn('mx-auto px-3 pt-6 pb-28 sm:px-5 md:pb-16', ancho, amplio && 'md:px-8 lg:px-12')}>
+        <div className={cn('mx-auto px-3 pt-6 pb-28 sm:px-5 md:pb-16', ancho, amplio && 'visor-lectura md:px-8 lg:px-12')}>
           <TemaViewer
             slug={tema.slug}
             temaId={tema.id}

@@ -4,6 +4,7 @@ import {
   isValidElement,
   type ReactNode,
 } from 'react'
+import { etiquetaDe } from './margen'
 
 /*
  * Markdown sencillo de lo que escribe la usuaria (textos añadidos y su versión
@@ -97,14 +98,6 @@ export function MarkdownSencillo({ texto }: { texto: string }) {
 }
 
 // ── Del contenido del tema a Markdown sencillo ────────────────────────────────
-
-/** Etiqueta HTML de un elemento del MDX (también de los bloques anotables). */
-function etiquetaDe(tipo: unknown): string | null {
-  if (typeof tipo === 'string') return tipo
-  const nombre = (tipo as { displayName?: string } | null)?.displayName
-  const m = nombre ? /\((\w+)\)$/.exec(nombre) : null
-  return m ? m[1] : null
-}
 
 /**
  * Convierte el contenido original de una mnemotecnia (hijos del MDX) en el
